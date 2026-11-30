@@ -1,0 +1,56 @@
+# Velg miljøet maskinporten-test i Riders «Run with»-meny.
+# Angi maskinporten_pem_path og maskinporten_kid i http-client.private.env.json.
+# Kjør tokenkallet direkte for et nytt token. Metadataoppslaget er valgfritt.
+@maskinporten_scope = begge
+
+### 1. Sjekk metadata for Maskinportens testmiljø
+GET https://test.maskinporten.no/.well-known/oauth-authorization-server
+Accept: application/json
+
+> {%
+    client.test("Metadata viser testutsteder og tokenendepunkt", function () {
+        client.assert(response.status === 200, "Forventet HTTP 200 fra Maskinporten.");
+        client.assert(response.body.issuer === "https://test.maskinporten.no/", "Uventet utsteder.");
+        client.assert(response.body.token_endpoint === "https://test.maskinporten.no/token", "Uventet tokenendepunkt.");
+    });
+%}
+
+### 2. Hent Maskinporten access token for test
+// @no-log
+// @no-redirect
+< {%
+    client.global.clear("maskinporten_test_access_token");
+
+    const pemPath = request.environment.get("maskinporten_pem_path");
+    const kid = request.environment.get("maskinporten_kid");
+    if (!pemPath || !kid || kid === "<registrert kid>") {
+        throw new Error("Velg miljøet maskinporten-test og angi PEM-sti og registrert kid i http-client.private.env.json.");
+    }
+
+    const projectPath = request.environment.get("maskinporten_project_path");
+    const scope = client.variables.file.get("maskinporten_scope");
+    const options = { timeout: 15000 };
+    if (projectPath) options.cwd = projectPath;
+    const assertion = String(execFileSync("python3", [
+        "scripts/hent_maskinporten_token.py", "--assertion-only",
+        "--scope", scope, "--pem-path", pemPath, "--kid", kid
+    ], options)).trim();
+    if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(assertion)) {
+        throw new Error("Kunne ikke signere tokenforespørselen lokalt.");
+    }
+    request.variables.set("maskinporten_assertion", assertion);
+%}
+POST https://test.maskinporten.no/token
+Content-Type: application/x-www-form-urlencoded
+Accept: application/json
+
+grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion={{maskinporten_assertion}}
+
+> {%
+    client.test("Maskinporten returnerte et access token", function () {
+        client.assert(response.status === 200, "Se feilmeldingen i svaret fra Maskinporten.");
+        const accessToken = response.body && response.body.access_token;
+        client.assert(typeof accessToken === "string" && accessToken.length > 0, "Svaret mangler access_token.");
+        client.global.set("maskinporten_test_access_token", accessToken);
+    });
+%}

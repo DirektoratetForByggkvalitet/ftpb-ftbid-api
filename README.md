@@ -344,6 +344,34 @@ NIREGs særskilte SKO-rollekontroll videreføres ikke, siden denne servicen auto
 
 Scopene er konfigurerbare. Tilganger må være registrert i Maskinporten for konsumentene; denne løsningen oppretter ikke scopes eller klientregistreringer hos Digdir. Se [Digdirs dokumentasjon om token og validering](https://docs.digdir.no/docs/Maskinporten/maskinporten_protocol_token.html).
 
+### Hent et tilgangstoken fra Maskinportens testmiljø
+
+API-et validerer tilgangstoken med de offentlige signeringsnøklene fra Maskinporten. Den private RSA-nøkkelen brukes av den lokale klienten til å signere tokenforespørselen. Legg for eksempel filen i `~/.config/ftbid/maskinporten-test.pem`. Filnavnet er valgfritt. Bruk nøkkelens registrerte `kid` fra klientintegrasjonen i Maskinporten. [Digdirs dokumentasjon om JWT-grant](https://docs.digdir.no/docs/Maskinporten/maskinporten_protocol_jwtgrant.html)
+
+I Rider åpner du [maskinporten_test.http](maskinporten_test.http) og velger `maskinporten-test` i **Run with**. Legg miljøet inn i `http-client.private.env.json` sammen med eventuelle eksisterende miljøer:
+
+```json
+{
+  "maskinporten-test": {
+    "maskinporten_pem_path": "~/.config/ftbid/maskinporten-test.pem",
+    "maskinporten_kid": "<registrert kid>",
+    "maskinporten_project_path": "/absolutt/sti/til/ftpb-ftbid-api"
+  }
+}
+```
+
+Kjør **Hent Maskinporten access token for test**. Rider signerer med Python 3 og OpenSSL og viser `access_token` i svaret. Tokenet kan også brukes i andre Rider-kall med `Authorization: Bearer {{maskinporten_test_access_token}}`. Sett `@maskinporten_scope` til `les`, `endre` eller `begge` for ønsket tilgang. [Riders dokumentasjon om lokale kommandoer](https://www.jetbrains.com/help/rider/JavaScript_API_supported_by_HTTP_Client.html#execute-shell-commands)
+
+Kjør fra rotmappen med Python 3 og OpenSSL tilgjengelig:
+
+```sh
+export MASKINPORTEN_PEM_PATH="$HOME/.config/ftbid/maskinporten-test.pem"
+export MASKINPORTEN_KEY_ID='<registrert kid>'
+token=$(python3 scripts/hent_maskinporten_token.py --scope les)
+```
+
+Skriptet bruker Client ID `e7b675e9-acf0-4602-8fb6-d32cf4331e74` og `https://test.maskinporten.no/`. Velg `--scope endre` for skrivetilgang eller `--scope begge` for begge scopene. Bruk tilgangstokenet som Bearer-token mot test-API-et eller i Swagger. Dev kan fortsatt kalles med `Authorization: Bearer lokalt-token`.
+
 ## Migrering til eiendomsmodellen
 
 Migrationen `InnforEiendomsmodell` oppretter `eiendom` og `eiendomsadresse`. Den bevarer EAN, prosjektdata og skjematilknytninger, og konverterer eksisterende data slik:
