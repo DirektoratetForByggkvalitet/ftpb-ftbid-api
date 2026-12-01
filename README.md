@@ -583,6 +583,22 @@ Integrasjonstestene lager en egen `ftbid_test_<tilfeldig verdi>`-database, kjør
 
 Testene dekker EAN-kontrollsiffer, oppretting, oppslag, tilknytning og eiendomsendringer, JSON-kontrakt, kort ftbid, flere adresser og matrikler, eksakte kombinerte matrikkelfiltre, samtidige opprettinger, prosjektnummer, tilknytning/flytting, validering, kommunegyldighet, ratebegrensning, helse, OpenAPI, autentisering og ProblemDetails med stabile regelkoder. RSA-signerte testtoken går gjennom samme JWT-validering som produksjon; feil signatur, utsteder, levetid, scopes og konsument kontrolleres. Nøkler og metadata er lokale i testene, slik at de ikke avhenger av tilgang til Digdir.
 
+### Testdekning
+
+Kjør fra prosjektroten for å måle dekningen med enhetstestene:
+
+```sh
+sh scripts/test-coverage.sh
+```
+
+For å inkludere integrasjonstestene, start PostgreSQL som beskrevet over og kjør `sh scripts/test-coverage.sh all`.
+
+Hver kjøring får sin egen mappe under `artifacts/coverage/`. Åpne `html/index.html` der for å se linje- og grendekning per prosjekt og klasse. Cobertura-filen (`coverage.cobertura.xml`) ligger under `results/` i samme mappe.
+
+Dekningen utelater den genererte Matrikkel-klienten og de genererte EF Core-filene for migrasjonsmetadata og modellsnapshot.
+
+GitHub Actions kjører hele testsuiten med PostgreSQL ved hver pull request. Åpne **Tests and Coverage**-kjøringen og last ned `test-coverage-<forsøksnummer>` under **Artifacts** etter en vellykket kjøring. Pakk ut ZIP-filen og åpne `all.*/html/index.html`. Cobertura-filen ligger under `all.*/results/`.
+
 ## Lokal navneendring
 
 Løsningen og prosjektmappen heter `Ftpb.Ftbid` og `ftpb-ftbid-api`. API-rutene ligger under `/api/ftbid`, JSON-feltet heter `Ftbid`, og problemutvidelsen heter `ftbidFeil`. Maskinporten-konfigurasjonen bruker `dibk:bygg/ftbid.les` og `dibk:bygg/ftbid.endre`; disse verdiene må samsvare med scopene registrert hos Digdir.

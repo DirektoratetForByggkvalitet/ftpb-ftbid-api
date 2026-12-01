@@ -1,0 +1,45 @@
+name: Tests and Coverage
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  test-coverage:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ftbid
+          POSTGRES_PASSWORD: ftbid_lokal
+          POSTGRES_DB: postgres
+        ports:
+          - 127.0.0.1:55432:5432
+        options: >-
+          --health-cmd "pg_isready -U ftbid -d postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Run full test suite and generate coverage
+        env:
+          FTBID_TEST_POSTGRES: "Host=127.0.0.1;Port=55432;Database=postgres;Username=ftbid;Password=ftbid_lokal"
+        run: sh scripts/test-coverage.sh all
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-coverage-${{ github.run_attempt }}
+          path: artifacts/coverage/
+          if-no-files-found: error
