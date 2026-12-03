@@ -6,6 +6,10 @@ Selvstendig .NET 10 API med PostgreSQL med Maskinporten-autentisering etter møn
 
 Forutsetning for containerdrift: Docker med Compose. .NET 10 SDK trengs bare ved direkte kjøring og testing på vertsmaskinen. Kjør kommandoene fra denne mappen.
 
+Du må være logget inn for å hente minimale base-images fra Github Container Registry. En oppskrift på hvordan du gjør dette finnes
+på Confluence.  
+https://arkitektum.atlassian.net/wiki/spaces/dfpob/pages/5253562369/Base+container+images#Hvordan-henter-jeg-et-base-image-lokalt-som-utvikler%3F
+
 ```sh
 docker compose up -d --build --wait
 ```
