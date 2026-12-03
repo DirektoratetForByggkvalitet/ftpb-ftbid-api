@@ -16,13 +16,12 @@ ARG INCLUDE_DEV_DATA=false
 COPY data/dev-seed/lokal.sql.gz /tmp/lokal.sql.gz
 RUN mkdir /devdata && if [ "$INCLUDE_DEV_DATA" = "true" ]; then cp /tmp/lokal.sql.gz /devdata/; fi
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
-WORKDIR /app
-# Curl brukes av containerens helsesjekk.
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+FROM ghcr.io/direktoratetforbyggkvalitet/felles-base-images/aspnetcore:10.0
+
 COPY --from=bygg /utdata .
 COPY --from=bygg /devdata ./devdata
-USER $APP_UID
+
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
+
 ENTRYPOINT ["dotnet", "Ftpb.Ftbid.Api.dll"]

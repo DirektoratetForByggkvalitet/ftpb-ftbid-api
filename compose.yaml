@@ -21,7 +21,7 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/helse"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/helse"]
       interval: 10s
       timeout: 3s
       start_period: 20s
