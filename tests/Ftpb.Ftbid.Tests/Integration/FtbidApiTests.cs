@@ -543,7 +543,7 @@ public sealed class FtbidApiTests(PostgresApiFixture fixture)
     [Fact]
     public async Task UtilgjengeligDatabaseGirUsunnHelse()
     {
-        using var factory = fixture.Factory.WithWebHostBuilder(b => b.UseSetting("Database:MigrerVedOppstart", "false").ConfigureServices(services =>
+        using var factory = fixture.Factory.WithWebHostBuilder(b => b.UseEnvironment("Production").ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<FtbidDbContext>>();
             services.AddDbContext<FtbidDbContext>(options => options.UseNpgsql("Host=127.0.0.1;Port=1;Database=utilgjengelig;Username=ftbid;Timeout=1"));
@@ -574,16 +574,16 @@ public sealed class FtbidApiTests(PostgresApiFixture fixture)
         try
         {
             await File.WriteAllTextAsync(fil, """
-                { "Kommuner": [{ "Kommunenummer": "1103" }],
+                { "Kommuner": [{ "Kommunenummer": "1201" }],
                   "Skjemaer": [{ "Arkivreferanse": "ARIMPORT", "Skjematype": "Første", "Tiltakstyper": ["nyttanlegg"] }] }
                 """);
             await scope.ServiceProvider.GetRequiredService<IReferansedataImportService>().ImportAsync(fil);
             await File.WriteAllTextAsync(fil, """
-                { "Kommuner": [{ "Kommunenummer": "1103" }],
+                { "Kommuner": [{ "Kommunenummer": "1201" }],
                   "Skjemaer": [{ "Arkivreferanse": "ARIMPORT", "Skjematype": "Oppdatert", "Tiltakstyper": ["rivinganlegg"] }] }
                 """);
             await scope.ServiceProvider.GetRequiredService<IReferansedataImportService>().ImportAsync(fil);
-            Assert.Equal(1, await database.Kommuner.CountAsync(k => k.Kommunenummer == "1103"));
+            Assert.Equal(1, await database.Kommuner.CountAsync(k => k.Kommunenummer == "1201"));
             var skjema = await database.Skjemametadata.SingleAsync(m => m.Arkivreferanse == "ARIMPORT");
             Assert.Equal("Oppdatert", skjema.Skjematype);
             Assert.Equal(["rivinganlegg"], skjema.Tiltakstyper);
@@ -627,7 +627,7 @@ public sealed class FtbidApiTests(PostgresApiFixture fixture)
     [Fact]
     public async Task InternFeilSkjulerDatabaseopplysninger()
     {
-        using var factory = fixture.Factory.WithWebHostBuilder(b => b.UseSetting("Database:MigrerVedOppstart", "false").ConfigureServices(services =>
+        using var factory = fixture.Factory.WithWebHostBuilder(b => b.UseEnvironment("Production").ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<FtbidDbContext>>();
             services.AddDbContext<FtbidDbContext>(options => options.UseNpgsql("Host=127.0.0.1;Port=1;Database=hemmelig_database;Username=hemmelig_bruker;Timeout=1"));

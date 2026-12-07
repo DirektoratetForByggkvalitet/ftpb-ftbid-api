@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ftpb.Ftbid.Infrastructure.Referansedata;
 
-/// <summary>Legger til manglende kommuner i utviklingsmiljøet.</summary>
+/// <summary>Legger til manglende kommuner ved oppstart i dev og test.</summary>
 public static class KommuneregisterOppstart
 {
     // SSB Klass 131 per 2026-11-20. Koden 9999 (Uoppgitt) er utelatt.

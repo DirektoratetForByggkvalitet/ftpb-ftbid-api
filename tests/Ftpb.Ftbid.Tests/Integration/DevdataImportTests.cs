@@ -97,10 +97,12 @@ public sealed class DevdataImportTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, ugyldigToken.StatusCode);
     }
 
-    [Fact]
-    public async Task DevOppstartFyllerKommuneregisteretEtterSnapshotOgVedNyOppstart()
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Test")]
+    public async Task OppstartFyllerKommuneregisteretEtterSnapshotOgVedNyOppstart(string miljo)
     {
-        using (var factory = CreateDevFactory())
+        using (var factory = CreateFactory())
         using (var client = factory.CreateClient())
         {
             Assert.Equal(13131, await _database.Ftbider.CountAsync());
@@ -113,15 +115,15 @@ public sealed class DevdataImportTests : IAsyncLifetime
         await _database.Kommuner.Where(k => k.Kommunenummer == "0301")
             .ExecuteUpdateAsync(update => update.SetProperty(k => k.GyldigFra, gyldigFra));
 
-        using var startetPaNytt = CreateDevFactory();
+        using var startetPaNytt = CreateFactory();
         using var klient = startetPaNytt.CreateClient();
         Assert.Equal(357, await _database.Kommuner.CountAsync());
         Assert.True(await _database.Kommuner.AnyAsync(k => k.Kommunenummer == "4626"));
         Assert.Equal(gyldigFra, (await _database.Kommuner.SingleAsync(k => k.Kommunenummer == "0301")).GyldigFra);
 
-        WebApplicationFactory<Program> CreateDevFactory() =>
+        WebApplicationFactory<Program> CreateFactory() =>
             new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
-                .UseEnvironment("Development")
+                .UseEnvironment(miljo)
                 .UseSetting("ConnectionStrings:Postgres", _database.Database.GetConnectionString())
                 .UseSetting("Database:BrukEntraId", "false")
                 .UseSetting("Database:ImporterDevdata", "true")

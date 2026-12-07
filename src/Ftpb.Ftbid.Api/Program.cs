@@ -91,7 +91,8 @@ var app = builder.Build();
 if (serilogEnabled)
     app.UseSerilogRequestLogging();
 var importDevdata = builder.Configuration.GetValue<bool>("Database:ImporterDevdata");
-if (importDevdata && !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Test"))
+var erDevEllerTest = app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Test");
+if (importDevdata && !erDevEllerTest)
     throw new InvalidOperationException("Database:ImporterDevdata er bare tillatt i Development og Test.");
 if (args.Contains("--migrer", StringComparer.Ordinal) || args.Contains("--importer", StringComparer.Ordinal))
 {
@@ -120,7 +121,7 @@ if (importDevdata)
         Path.Combine(AppContext.BaseDirectory, "devdata", "lokal.sql.gz"));
     app.Logger.LogInformation("Devdata: {Resultat}", imported ? "Importert fra lokalt snapshot" : "Allerede importert");
 }
-if (app.Environment.IsDevelopment())
+if (erDevEllerTest)
 {
     using var scope = app.Services.CreateScope();
     var database = scope.ServiceProvider.GetRequiredService<FtbidDbContext>();

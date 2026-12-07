@@ -55,8 +55,7 @@ public sealed class PostgresApiFixture : IAsyncLifetime
         using var scope = Factory.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<FtbidDbContext>();
         await database.Database.MigrateAsync();
-        database.Kommuner.AddRange(new Kommune { Kommunenummer = "0301" }, new Kommune { Kommunenummer = "5001" },
-            new Kommune { Kommunenummer = "9998", GyldigTil = DateTimeOffset.UtcNow.AddDays(-1) });
+        database.Kommuner.Add(new Kommune { Kommunenummer = "9998", GyldigTil = DateTimeOffset.UtcNow.AddDays(-1) });
         database.Skjemametadata.Add(new Skjemametadata { Arkivreferanse = "urn:dibk:bygg:innsending-id:123456789", Skjematype = "Søknad om rammetillatelse", Tiltakstyper = ["nyttanlegg"] });
         await database.SaveChangesAsync();
     }
