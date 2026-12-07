@@ -3,11 +3,14 @@ name: ftpb-ftbid-api
 services:
   api:
     image: ftpb-ftbid-api:local
+    # DiBK sitt ASP.NET-baseimage publiseres foreløpig bare for AMD64.
+    platform: linux/amd64
     build:
       context: .
       dockerfile: Dockerfile
     init: true
     restart: unless-stopped
+
     ports:
       - "127.0.0.1:5080:8080"
     environment:
