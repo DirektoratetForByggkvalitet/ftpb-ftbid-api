@@ -219,7 +219,7 @@ Oppslag og søk returnerer for eksempel:
 }
 ```
 
-Dette er en kontraktsendring: klienter må erstatte `TilknyttedeSkjemaer`, `Arkivreferanse` og `Skjematype` med de nye API-feltnavnene. Eksisterende databasetabeller og importformatet beholdes: `Arkivreferanse` mappes til `ReferanseId` og `Skjematype` til `Typebeskrivelse`. Metadata for rapporter og andre ressurser registreres på samme måte som skjemametadata. Eksisterende tilknytninger returneres uendret under de nye feltnavnene, også der referansen ennå ikke er en URN eller typebeskrivelsen mangler. Det gjøres ingen databeriking eller omskriving av eldre arkivreferanser. URN-kravet gjelder nye tilknytningsforespørsler.
+Dette er en kontraktsendring: klienter må erstatte `TilknyttedeSkjemaer`, `Arkivreferanse` og `Skjematype` med de nye API-feltnavnene. `Arkivreferanse` mappes til `ReferanseId` og `Skjematype` til `Typebeskrivelse`. Metadata for rapporter og andre ressurser registreres på samme måte som skjemametadata. Tilknytninger fra MAKS-importen returneres med URN og `Opprettet`. Andre eldre tilknytninger kan fortsatt ha en referanse uten URN-format og mangle typebeskrivelse eller tidspunkt. URN-kravet gjelder nye tilknytningsforespørsler.
 
 
 ### Endre eiendommer
@@ -465,6 +465,18 @@ python3 scripts/importer_v1.py --ftbider /sti/til/FtbIds.csv --koblinger /sti/ti
 
 Sikkerhetskopier, SQL-import og rapport med alle syntetiske verdier finnes lokalt i `data/import-v1/`. Mappen er ignorert av Git. Ikke bruk syntetiske verdier i produksjon. En import uten syntetiske tillegg kan genereres med `--testprosjekter 0`.
 
+### Import av MAKS-metadata lokalt
+
+`scripts/importer_maks.py` leser MAKS-uttrekket med kolonnene `archiveReference`, `formType`, `tiltakstyper` og `archiveTimestamp`. Importen finner ftbid via en eksisterende tilknytning og bruker `urn:dibk:bygg:innsending-id:<archiveReference>` som `ReferanseId`. Rader uten en eksisterende tilknytning rapporteres i opptellingen. Importen avbrytes hvis den gamle referansen og URN-en tilhører ulike ftbid-er.
+
+```sh
+python3 scripts/importer_maks.py /sti/til/maks_export.csv
+dotnet ef database update --project src/Ftpb.Ftbid.Infrastructure --startup-project src/Ftpb.Ftbid.Api
+python3 scripts/importer_maks.py /sti/til/maks_export.csv --utfor
+```
+
+Kjør første kommando for å kontrollere treff og ta en sikkerhetskopi før skriving. Importen skriver `Typebeskrivelse`, `Tiltakstyper` og `Opprettet` i én transaksjon og kan kjøres på nytt. Oppslag og søk returnerer `Opprettet` som et UTC-tidsstempel eller `null`.
+
 ## Database og miljøer
 
 ### Engangsimport av lokal database ved dev- og test-deploy
@@ -495,8 +507,22 @@ PostgreSQL-sekvenser kan likevel være flyttet frem. Neste oppstart kan prøve i
 Senere oppstarter og deploys hopper over importen når markeringen finnes, også hvis
 snapshotet senere endres. Et nytt snapshot er derfor ikke en synkroniseringsmekanisme.
 
+### Engangsimport av MAKS-metadata ved dev- og test-deploy
+
+Dev- og test-imaget inkluderer også `data/dev-seed/maks.sql.gz`. Når `Database__ImporterDevdata=true`, kjøres MAKS-importen etter EF-migrasjonene og eventuell snapshotimport. Den bruker tilknytningene i miljøets egen database for å finne ftbid. Rader uten treff hoppes over. Hvis en eldre referanse og dens URN er knyttet til ulike ftbid-er, rulles MAKS-importen tilbake.
+
+Hvert miljø registrerer `maks-metadata-v1` i `public.__devdata_import` i samme transaksjon som oppdateringene. Dette gjør at databaser med det gamle snapshotet får MAKS-oppdateringen ved neste deploy, og at senere deploys lar endringer gjort etter importen stå. Produksjonsimaget inneholder ikke MAKS-filen.
+
+For å gjenskape den versjonerte importfilen fra det samme uttrekket:
+
+```sh
+python3 scripts/importer_maks.py /sti/til/maks_export.csv --bygg-deploydata data/dev-seed/maks.sql.gz
+```
+
+### Øvrig oppstart i dev og test
+
 I `Development` og `Test` legger API-et til manglende kommunenumre fra SSBs kommuneinndeling
-ved hver oppstart, etter migrering og eventuell snapshotimport. EF Core bruker samme
+ved hver oppstart, etter migrering og eventuell dataimport. EF Core bruker samme
 tabellmapping som resten av API-et.
 
 Hvis dev eller test allerede har data uten importmarkering, avbrytes oppstarten med en tydelig feil.

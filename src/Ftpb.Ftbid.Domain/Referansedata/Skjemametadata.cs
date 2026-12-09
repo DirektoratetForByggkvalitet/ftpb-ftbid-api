@@ -8,4 +8,5 @@ public sealed class Skjemametadata
     public string Arkivreferanse { get; set; } = "";
     public string? Skjematype { get; set; }
     public List<string> Tiltakstyper { get; set; } = [];
+    public DateTimeOffset? Opprettet { get; set; }
 }

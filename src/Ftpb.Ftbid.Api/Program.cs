@@ -116,10 +116,12 @@ if (builder.Configuration.GetValue<bool>("Database:MigrerVedOppstart") || import
 if (importDevdata)
 {
     using var scope = app.Services.CreateScope();
-    var imported = await DevdataImport.ImportAsync(
-        scope.ServiceProvider.GetRequiredService<FtbidDbContext>(),
-        Path.Combine(AppContext.BaseDirectory, "devdata", "lokal.sql.gz"));
+    var database = scope.ServiceProvider.GetRequiredService<FtbidDbContext>();
+    var devdata = Path.Combine(AppContext.BaseDirectory, "devdata");
+    var imported = await DevdataImport.ImportAsync(database, Path.Combine(devdata, "lokal.sql.gz"));
     app.Logger.LogInformation("Devdata: {Resultat}", imported ? "Importert fra lokalt snapshot" : "Allerede importert");
+    var maksImportert = await DevdataImport.ImporterMaksAsync(database, Path.Combine(devdata, "maks.sql.gz"));
+    app.Logger.LogInformation("MAKS: {Resultat}", maksImportert ? "Metadata importert" : "Allerede importert");
 }
 if (erDevEllerTest)
 {

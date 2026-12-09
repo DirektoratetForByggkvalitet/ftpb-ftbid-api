@@ -98,14 +98,33 @@ public sealed class DevdataImportTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("Development")]
-    [InlineData("Test")]
-    public async Task OppstartFyllerKommuneregisteretEtterSnapshotOgVedNyOppstart(string miljo)
+    [InlineData("Development", false)]
+    [InlineData("Test", true)]
+    public async Task OppstartImportererMaksEnGangOgFyllerKommuneregisteret(string miljo, bool harSnapshot)
     {
+        const string arkivreferanse = "AR617735344";
+        const string urn = "urn:dibk:bygg:innsending-id:" + arkivreferanse;
+        if (harSnapshot)
+        {
+            await DevdataImport.ImportAsync(_database, Path.Combine(AppContext.BaseDirectory, "devdata", "lokal.sql.gz"));
+            Assert.True(await _database.Identifikasjonsmetadata.AnyAsync(m => m.Arkivreferanse == arkivreferanse));
+        }
+
         using (var factory = CreateFactory())
         using (var client = factory.CreateClient())
         {
             Assert.Equal(13131, await _database.Ftbider.CountAsync());
+            Assert.Equal(30944, await _database.Identifikasjonsmetadata.CountAsync());
+            Assert.Equal(26488, await _database.Skjemametadata.CountAsync(m => m.Opprettet != null));
+            Assert.False(await _database.Identifikasjonsmetadata.AnyAsync(m => m.Arkivreferanse == arkivreferanse));
+            var tilknytning = await _database.Identifikasjonsmetadata.AsNoTracking().Include(m => m.Skjemametadata)
+                .SingleAsync(m => m.Arkivreferanse == urn);
+            Assert.Equal("707338700000000069", tilknytning.Ftbid);
+            Assert.Equal("Søknad om tillatelse i ett trinn", tilknytning.Skjemametadata.Skjematype);
+            Assert.Equal(["nyttbyggdriftsbygningunder1000m2", "rivingdriftsbygninginntill1000m2"],
+                tilknytning.Skjemametadata.Tiltakstyper);
+            Assert.Equal(new DateTimeOffset(2024, 5, 31, 7, 16, 14, 380, TimeSpan.Zero),
+                tilknytning.Skjemametadata.Opprettet);
             Assert.Equal(357, await _database.Kommuner.CountAsync());
             Assert.True(await _database.Kommuner.AnyAsync(k => k.Kommunenummer == "4626"));
         }
@@ -114,12 +133,16 @@ public sealed class DevdataImportTests : IAsyncLifetime
         var gyldigFra = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
         await _database.Kommuner.Where(k => k.Kommunenummer == "0301")
             .ExecuteUpdateAsync(update => update.SetProperty(k => k.GyldigFra, gyldigFra));
+        await _database.Skjemametadata.Where(m => m.Arkivreferanse == urn)
+            .ExecuteUpdateAsync(update => update.SetProperty(m => m.Skjematype, "Endret etter MAKS-import"));
 
         using var startetPaNytt = CreateFactory();
         using var klient = startetPaNytt.CreateClient();
         Assert.Equal(357, await _database.Kommuner.CountAsync());
         Assert.True(await _database.Kommuner.AnyAsync(k => k.Kommunenummer == "4626"));
         Assert.Equal(gyldigFra, (await _database.Kommuner.SingleAsync(k => k.Kommunenummer == "0301")).GyldigFra);
+        Assert.Equal("Endret etter MAKS-import",
+            (await _database.Skjemametadata.SingleAsync(m => m.Arkivreferanse == urn)).Skjematype);
 
         WebApplicationFactory<Program> CreateFactory() =>
             new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder

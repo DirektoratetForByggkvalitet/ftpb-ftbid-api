@@ -1,0 +1,684 @@
+# Mepex-demo med åtte syntetiske byggesaker. Kjør i Rider mot avtalt demomiljø.
+# Lokalt bruker filen testverdien nedenfor. Sett riktig adresse og Bearer-token for delte miljøer.
+# For å kjøre alle kall med én token kreves både dibk:bygg/ftbid.endre og dibk:bygg/ftbid.les.
+# Referanse-ID-ene representerer syntetiske arkivreferanser. Selve skjemaene opprettes ikke.
+# Adresse fylles av Matrikkel-jobben. Jobben samler adresser per matrikkelenhet.
+# Bygningsnumrene er syntetiske. To bygg på samme matrikkelenhet sendes som to eiendomsrader.
+# De eldre tiltakene har historiske saksnumre. API-et setter Utstedt ved oppretting.
+# Ved en dublett brukes eksisterende FtBID, slik at tilknytningene kan kjøres på nytt.
+@adresse = http://localhost:5080
+@token = mepex-local-demo
+
+### Opprett – Eldre tiltak på Fossum
+< {%
+    client.global.clear("mepex_fossum_eldre");
+%}
+POST {{adresse}}/api/ftbid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Prosjektnavn": "Fossum – riving av eldre bebyggelse og oppføring av to boligbygg",
+  "Prosjektnr": "21-0468",
+  "EksternProsjektreferanse": "MAKS-21-0468",
+  "KommunaltSaksnummer": "2021/08423",
+  "Tiltakshaver": "Fossum Boligprosjekt AS",
+  "Organisasjonsnummer": "999900038",
+  "AnsvarligSokerOrganisasjonsnummer": "999900089",
+  "Tiltakstyper": [
+    "Riving av hele bygg",
+    "Nytt bygg – boligformål"
+  ],
+  "System": "MAKS",
+  "Eiendom": [
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 100,
+        "Bruksnummer": 39
+      },
+      "Bygningsnummer": "390087601"
+    },
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 100,
+        "Bruksnummer": 39
+      },
+      "Bygningsnummer": "390087602"
+    }
+  ]
+}
+
+> {%
+    const ftbid = response.status === 200 ? response.body
+        : response.status === 409 ? response.body?.eksisterendeFtbid : null;
+    client.assert(typeof ftbid === "string" && /^\d{18}$/.test(ftbid), "Mangler gyldig FtBID i opprettingssvaret.");
+    client.global.set("mepex_fossum_eldre", ftbid);
+%}
+
+### Tilknytt arkivreferanser – Eldre tiltak på Fossum
+POST {{adresse}}/api/ftbid/{{mepex_fossum_eldre}}/tilknytninger
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Tilknytninger": [
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:bbcae293-f130-51fd-a444-b17746ca5bdc",
+      "Typebeskrivelse": "Søknad om rammetillatelse",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:4f058797-8628-597b-adc6-3fb2b42df308",
+      "Typebeskrivelse": "Søknad om igangsettingstillatelse",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:532bb37d-e6d5-56f4-a6d0-57d4102caa6d",
+      "Typebeskrivelse": "Søknad om ferdigattest",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    }
+  ]
+}
+
+> {%
+    client.test("Tilknytningene ble lagret", function () {
+        client.assert(response.status === 204, "Forventet HTTP 204.");
+    });
+%}
+
+### Opprett – Eldre tiltak på Nedre Rommen
+< {%
+    client.global.clear("mepex_rommen_eldre");
+%}
+POST {{adresse}}/api/ftbid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Prosjektnavn": "Nedre Rommen – riving av verksted og oppføring av to boligbygg",
+  "Prosjektnr": "22-0315",
+  "EksternProsjektreferanse": "MAKS-22-0315",
+  "KommunaltSaksnummer": "2022/07136",
+  "Tiltakshaver": "Rommen Boligdrift AS",
+  "Organisasjonsnummer": "999900046",
+  "AnsvarligSokerOrganisasjonsnummer": "999900089",
+  "Tiltakstyper": [
+    "Riving av hele bygg",
+    "Nytt bygg – boligformål"
+  ],
+  "System": "MAKS",
+  "Eiendom": [
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 96,
+        "Bruksnummer": 62
+      },
+      "Bygningsnummer": "390087603"
+    },
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 96,
+        "Bruksnummer": 62
+      },
+      "Bygningsnummer": "390087604"
+    }
+  ]
+}
+
+> {%
+    const ftbid = response.status === 200 ? response.body
+        : response.status === 409 ? response.body?.eksisterendeFtbid : null;
+    client.assert(typeof ftbid === "string" && /^\d{18}$/.test(ftbid), "Mangler gyldig FtBID i opprettingssvaret.");
+    client.global.set("mepex_rommen_eldre", ftbid);
+%}
+
+### Tilknytt arkivreferanser – Eldre tiltak på Nedre Rommen
+POST {{adresse}}/api/ftbid/{{mepex_rommen_eldre}}/tilknytninger
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Tilknytninger": [
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:70bbeda5-f581-5c19-ab51-b2cd436f3f12",
+      "Typebeskrivelse": "Søknad om rammetillatelse",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:7ce8dc91-df51-58da-baa1-e0a2a8d86808",
+      "Typebeskrivelse": "Søknad om igangsettingstillatelse",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:9e21e869-7ae3-5227-a657-04eeb412691f",
+      "Typebeskrivelse": "Søknad om ferdigattest",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    }
+  ]
+}
+
+> {%
+    client.test("Tilknytningene ble lagret", function () {
+        client.assert(response.status === 204, "Forventet HTTP 204.");
+    });
+%}
+
+### Opprett – Flere matrikkelenheter på Fossum
+< {%
+    client.global.clear("mepex_fossum_flere_matrikler");
+%}
+POST {{adresse}}/api/ftbid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Prosjektnavn": "Fossum – utskifting av garasjebygg og oppføring av rekkehus",
+  "Prosjektnr": "26-1843",
+  "EksternProsjektreferanse": "MAKS-26-1843",
+  "KommunaltSaksnummer": "2026/17486",
+  "Tiltakshaver": "Fossum Boligprosjekt AS",
+  "Organisasjonsnummer": "999900038",
+  "AnsvarligSokerOrganisasjonsnummer": "999900089",
+  "Tiltakstyper": [
+    "Riving av hele bygg",
+    "Nytt bygg – boligformål"
+  ],
+  "System": "MAKS",
+  "Eiendom": [
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 100,
+        "Bruksnummer": 39
+      }
+    },
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 100,
+        "Bruksnummer": 72
+      }
+    }
+  ]
+}
+
+> {%
+    const ftbid = response.status === 200 ? response.body
+        : response.status === 409 ? response.body?.eksisterendeFtbid : null;
+    client.assert(typeof ftbid === "string" && /^\d{18}$/.test(ftbid), "Mangler gyldig FtBID i opprettingssvaret.");
+    client.global.set("mepex_fossum_flere_matrikler", ftbid);
+%}
+
+### Tilknytt arkivreferanser – Flere matrikkelenheter på Fossum
+POST {{adresse}}/api/ftbid/{{mepex_fossum_flere_matrikler}}/tilknytninger
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Tilknytninger": [
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:37ac0f69-734c-52bb-b417-58269c7cfa17",
+      "Typebeskrivelse": "Søknad om rammetillatelse",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:2ea5a36d-e5c1-5ea1-ae38-538185b22968",
+      "Typebeskrivelse": "Søknad om igangsettingstillatelse",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    }
+  ]
+}
+
+> {%
+    client.test("Tilknytningene ble lagret", function () {
+        client.assert(response.status === 204, "Forventet HTTP 204.");
+    });
+%}
+
+### Opprett – Flere matrikkelenheter på Gløshaugen
+< {%
+    client.global.clear("mepex_gloshaugen_flere_matrikler");
+%}
+POST {{adresse}}/api/ftbid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Prosjektnavn": "Gløshaugen – riving av driftsbygg og oppføring av studentboliger",
+  "Prosjektnr": "26-2196",
+  "EksternProsjektreferanse": "MAKS-26-2196",
+  "KommunaltSaksnummer": "2026/24614",
+  "Tiltakshaver": "Gløshaugen Campusbygg AS",
+  "Organisasjonsnummer": "999900054",
+  "AnsvarligSokerOrganisasjonsnummer": "999900089",
+  "Tiltakstyper": [
+    "Riving av hele bygg",
+    "Nytt bygg – boligformål"
+  ],
+  "System": "MAKS",
+  "Eiendom": [
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "5001",
+        "Gaardsnummer": 405,
+        "Bruksnummer": 177
+      }
+    },
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "5001",
+        "Gaardsnummer": 405,
+        "Bruksnummer": 55
+      }
+    }
+  ]
+}
+
+> {%
+    const ftbid = response.status === 200 ? response.body
+        : response.status === 409 ? response.body?.eksisterendeFtbid : null;
+    client.assert(typeof ftbid === "string" && /^\d{18}$/.test(ftbid), "Mangler gyldig FtBID i opprettingssvaret.");
+    client.global.set("mepex_gloshaugen_flere_matrikler", ftbid);
+%}
+
+### Tilknytt arkivreferanser – Flere matrikkelenheter på Gløshaugen
+POST {{adresse}}/api/ftbid/{{mepex_gloshaugen_flere_matrikler}}/tilknytninger
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Tilknytninger": [
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:e95f89d2-09e0-5c6d-aff7-04fa51f61a19",
+      "Typebeskrivelse": "Søknad om rammetillatelse",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:58f8f4db-f815-51cc-b44e-5d222bbb3836",
+      "Typebeskrivelse": "Søknad om igangsettingstillatelse",
+      "Tiltakstyper": [
+        "Riving av hele bygg",
+        "Nytt bygg – boligformål"
+      ]
+    }
+  ]
+}
+
+> {%
+    client.test("Tilknytningene ble lagret", function () {
+        client.assert(response.status === 204, "Forventet HTTP 204.");
+    });
+%}
+
+### Opprett – Påbygg på to bygninger på Fossum
+< {%
+    client.global.clear("mepex_fossum_pabygg");
+%}
+POST {{adresse}}/api/ftbid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Prosjektnavn": "Fossum – påbygg med én etasje på boligbygg A og B",
+  "Prosjektnr": "26-1844",
+  "EksternProsjektreferanse": "MAKS-26-1844",
+  "KommunaltSaksnummer": "2026/17489",
+  "Tiltakshaver": "Fossum Boligprosjekt AS",
+  "Organisasjonsnummer": "999900038",
+  "AnsvarligSokerOrganisasjonsnummer": "999900089",
+  "Tiltakstyper": [
+    "Endring av bygg – utvendig – påbygg"
+  ],
+  "System": "MAKS",
+  "Eiendom": [
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 100,
+        "Bruksnummer": 39
+      },
+      "Bygningsnummer": "390087601"
+    },
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 100,
+        "Bruksnummer": 39
+      },
+      "Bygningsnummer": "390087602"
+    }
+  ]
+}
+
+> {%
+    const ftbid = response.status === 200 ? response.body
+        : response.status === 409 ? response.body?.eksisterendeFtbid : null;
+    client.assert(typeof ftbid === "string" && /^\d{18}$/.test(ftbid), "Mangler gyldig FtBID i opprettingssvaret.");
+    client.global.set("mepex_fossum_pabygg", ftbid);
+%}
+
+### Tilknytt arkivreferanser – Påbygg på to bygninger på Fossum
+POST {{adresse}}/api/ftbid/{{mepex_fossum_pabygg}}/tilknytninger
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Tilknytninger": [
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:8c85275a-8fc9-5cc8-80c4-2b23b700c157",
+      "Typebeskrivelse": "Søknad om rammetillatelse",
+      "Tiltakstyper": [
+        "Endring av bygg – utvendig – påbygg"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:8a62765b-d671-5824-8b40-daf21a4228c5",
+      "Typebeskrivelse": "Søknad om igangsettingstillatelse",
+      "Tiltakstyper": [
+        "Endring av bygg – utvendig – påbygg"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:cbc4ca09-e351-5652-8d12-8912ae122fa3",
+      "Typebeskrivelse": "Søknad om ferdigattest",
+      "Tiltakstyper": [
+        "Endring av bygg – utvendig – påbygg"
+      ]
+    }
+  ]
+}
+
+> {%
+    client.test("Tilknytningene ble lagret", function () {
+        client.assert(response.status === 204, "Forventet HTTP 204.");
+    });
+%}
+
+### Opprett – Påbygg på to bygninger på Nedre Rommen
+< {%
+    client.global.clear("mepex_rommen_pabygg");
+%}
+POST {{adresse}}/api/ftbid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Prosjektnavn": "Nedre Rommen – påbygg av loftsetasje på boligbygg C og D",
+  "Prosjektnr": "26-1845",
+  "EksternProsjektreferanse": "MAKS-26-1845",
+  "KommunaltSaksnummer": "2026/18109",
+  "Tiltakshaver": "Rommen Boligdrift AS",
+  "Organisasjonsnummer": "999900046",
+  "AnsvarligSokerOrganisasjonsnummer": "999900089",
+  "Tiltakstyper": [
+    "Endring av bygg – utvendig – påbygg"
+  ],
+  "System": "MAKS",
+  "Eiendom": [
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 96,
+        "Bruksnummer": 62
+      },
+      "Bygningsnummer": "390087603"
+    },
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "0301",
+        "Gaardsnummer": 96,
+        "Bruksnummer": 62
+      },
+      "Bygningsnummer": "390087604"
+    }
+  ]
+}
+
+> {%
+    const ftbid = response.status === 200 ? response.body
+        : response.status === 409 ? response.body?.eksisterendeFtbid : null;
+    client.assert(typeof ftbid === "string" && /^\d{18}$/.test(ftbid), "Mangler gyldig FtBID i opprettingssvaret.");
+    client.global.set("mepex_rommen_pabygg", ftbid);
+%}
+
+### Tilknytt arkivreferanser – Påbygg på to bygninger på Nedre Rommen
+POST {{adresse}}/api/ftbid/{{mepex_rommen_pabygg}}/tilknytninger
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Tilknytninger": [
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:2191b870-114d-5e1e-a97f-549f41f57237",
+      "Typebeskrivelse": "Søknad om rammetillatelse",
+      "Tiltakstyper": [
+        "Endring av bygg – utvendig – påbygg"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:ef97bedb-ab6e-50e3-b98d-114c2be9d722",
+      "Typebeskrivelse": "Søknad om igangsettingstillatelse",
+      "Tiltakstyper": [
+        "Endring av bygg – utvendig – påbygg"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:2a56b0bf-5dae-5b37-abc8-ced1c70d96ee",
+      "Typebeskrivelse": "Søknad om ferdigattest",
+      "Tiltakstyper": [
+        "Endring av bygg – utvendig – påbygg"
+      ]
+    }
+  ]
+}
+
+> {%
+    client.test("Tilknytningene ble lagret", function () {
+        client.assert(response.status === 204, "Forventet HTTP 204.");
+    });
+%}
+
+### Opprett – Flere tiltakstyper i Kongsberg
+< {%
+    client.global.clear("mepex_kongsberg_oppdeling");
+%}
+POST {{adresse}}/api/ftbid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Prosjektnavn": "Kongsberg sentrum – oppdeling av bolig og ombygging av bærevegger",
+  "Prosjektnr": "26-1846",
+  "EksternProsjektreferanse": "MAKS-26-1846",
+  "KommunaltSaksnummer": "2026/4189",
+  "Tiltakshaver": "Kongsberg Sentrumsbygg AS",
+  "Organisasjonsnummer": "999900011",
+  "AnsvarligSokerOrganisasjonsnummer": "999900089",
+  "Tiltakstyper": [
+    "Endring av boligenhet – oppdeling av bolig",
+    "Endring av bygg – innvendig – bærekonstruksjoner i bygg"
+  ],
+  "System": "MAKS",
+  "Eiendom": [
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "3303",
+        "Gaardsnummer": 7900,
+        "Bruksnummer": 2
+      }
+    }
+  ]
+}
+
+> {%
+    const ftbid = response.status === 200 ? response.body
+        : response.status === 409 ? response.body?.eksisterendeFtbid : null;
+    client.assert(typeof ftbid === "string" && /^\d{18}$/.test(ftbid), "Mangler gyldig FtBID i opprettingssvaret.");
+    client.global.set("mepex_kongsberg_oppdeling", ftbid);
+%}
+
+### Tilknytt arkivreferanser – Flere tiltakstyper i Kongsberg
+POST {{adresse}}/api/ftbid/{{mepex_kongsberg_oppdeling}}/tilknytninger
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Tilknytninger": [
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:70bd4cce-507c-5b7c-8107-c3fb181ca9c3",
+      "Typebeskrivelse": "Søknad om rammetillatelse",
+      "Tiltakstyper": [
+        "Endring av boligenhet – oppdeling av bolig",
+        "Endring av bygg – innvendig – bærekonstruksjoner i bygg"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:96dbba12-8564-56d5-8769-61051cc420e1",
+      "Typebeskrivelse": "Søknad om igangsettingstillatelse",
+      "Tiltakstyper": [
+        "Endring av boligenhet – oppdeling av bolig",
+        "Endring av bygg – innvendig – bærekonstruksjoner i bygg"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:88e8982b-4adf-54dc-ba23-d69a46bc58de",
+      "Typebeskrivelse": "Søknad om ferdigattest",
+      "Tiltakstyper": [
+        "Endring av boligenhet – oppdeling av bolig",
+        "Endring av bygg – innvendig – bærekonstruksjoner i bygg"
+      ]
+    }
+  ]
+}
+
+> {%
+    client.test("Tilknytningene ble lagret", function () {
+        client.assert(response.status === 204, "Forventet HTTP 204.");
+    });
+%}
+
+### Opprett – Flere tiltakstyper ved Sandens
+< {%
+    client.global.clear("mepex_sandens_oppdeling");
+%}
+POST {{adresse}}/api/ftbid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Prosjektnavn": "Sandens – oppdeling av bolig i øverste etasje og forsterkning av etasjeskiller",
+  "Prosjektnr": "26-2308",
+  "EksternProsjektreferanse": "MAKS-26-2308",
+  "KommunaltSaksnummer": "2026/8397",
+  "Tiltakshaver": "Kvadraturen Handelsbygg AS",
+  "Organisasjonsnummer": "999900062",
+  "AnsvarligSokerOrganisasjonsnummer": "999900089",
+  "Tiltakstyper": [
+    "Endring av boligenhet – oppdeling av bolig",
+    "Endring av bygg – innvendig – bærekonstruksjoner i bygg"
+  ],
+  "System": "MAKS",
+  "Eiendom": [
+    {
+      "Eiendomsidentifikasjon": {
+        "Kommunenummer": "4204",
+        "Gaardsnummer": 150,
+        "Bruksnummer": 28
+      }
+    }
+  ]
+}
+
+> {%
+    const ftbid = response.status === 200 ? response.body
+        : response.status === 409 ? response.body?.eksisterendeFtbid : null;
+    client.assert(typeof ftbid === "string" && /^\d{18}$/.test(ftbid), "Mangler gyldig FtBID i opprettingssvaret.");
+    client.global.set("mepex_sandens_oppdeling", ftbid);
+%}
+
+### Tilknytt arkivreferanser – Flere tiltakstyper ved Sandens
+POST {{adresse}}/api/ftbid/{{mepex_sandens_oppdeling}}/tilknytninger
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "Tilknytninger": [
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:6ee8c672-9baa-5445-817e-a259974a4ad8",
+      "Typebeskrivelse": "Søknad om rammetillatelse",
+      "Tiltakstyper": [
+        "Endring av boligenhet – oppdeling av bolig",
+        "Endring av bygg – innvendig – bærekonstruksjoner i bygg"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:b5f30a38-d15f-5d61-af57-803fc99dfd81",
+      "Typebeskrivelse": "Søknad om igangsettingstillatelse",
+      "Tiltakstyper": [
+        "Endring av boligenhet – oppdeling av bolig",
+        "Endring av bygg – innvendig – bærekonstruksjoner i bygg"
+      ]
+    },
+    {
+      "ReferanseId": "urn:dibk:bygg:innsending-id:042dbff6-a155-5467-b351-9414ca4c97f2",
+      "Typebeskrivelse": "Søknad om ferdigattest",
+      "Tiltakstyper": [
+        "Endring av boligenhet – oppdeling av bolig",
+        "Endring av bygg – innvendig – bærekonstruksjoner i bygg"
+      ]
+    }
+  ]
+}
+
+> {%
+    client.test("Tilknytningene ble lagret", function () {
+        client.assert(response.status === 204, "Forventet HTTP 204.");
+    });
+%}
+
+### Søk – Alle åtte demosaker
+GET {{adresse}}/api/ftbid?ansvarligsokerorganisasjonsnummer=999900089
+Authorization: Bearer {{token}}
+
+### Søk – Fossum: flere matrikler, eldre tiltak og påbygg
+GET {{adresse}}/api/ftbid?ansvarligsokerorganisasjonsnummer=999900089&kommunenummer=0301&gaardsnummer=100&bruksnummer=39
+Authorization: Bearer {{token}}
+
+### Søk – Nedre Rommen: eldre tiltak og påbygg på samme bygning
+GET {{adresse}}/api/ftbid?ansvarligsokerorganisasjonsnummer=999900089&kommunenummer=0301&gaardsnummer=96&bruksnummer=62&bygningsnummer=390087603
+Authorization: Bearer {{token}}
+
+### Søk – Begge prosjektene med oppdeling av bolig
+GET {{adresse}}/api/ftbid?ansvarligsokerorganisasjonsnummer=999900089&tiltakstype=Endring%20av%20boligenhet%20%E2%80%93%20oppdeling%20av%20bolig
+Authorization: Bearer {{token}}

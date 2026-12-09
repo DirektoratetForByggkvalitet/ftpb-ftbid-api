@@ -11,10 +11,10 @@ RUN dotnet restore src/Ftpb.Ftbid.Api/Ftpb.Ftbid.Api.csproj
 COPY src/ src/
 RUN dotnet publish src/Ftpb.Ftbid.Api/Ftpb.Ftbid.Api.csproj --no-restore -c Release -o /utdata
 
-# Bare dev- og test-bygg tar med snapshotet i det ferdige imaget.
+# Bare dev- og test-bygg tar med importdata i det ferdige imaget.
 ARG INCLUDE_DEV_DATA=false
-COPY data/dev-seed/lokal.sql.gz /tmp/lokal.sql.gz
-RUN mkdir /devdata && if [ "$INCLUDE_DEV_DATA" = "true" ]; then cp /tmp/lokal.sql.gz /devdata/; fi
+COPY data/dev-seed/lokal.sql.gz data/dev-seed/maks.sql.gz /tmp/
+RUN mkdir /devdata && if [ "$INCLUDE_DEV_DATA" = "true" ]; then cp /tmp/lokal.sql.gz /tmp/maks.sql.gz /devdata/; fi
 
 FROM ghcr.io/direktoratetforbyggkvalitet/felles-base-images/aspnetcore:10.0
 

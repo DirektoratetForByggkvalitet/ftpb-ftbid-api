@@ -16,4 +16,5 @@ data/*
 !data/dev-seed/
 data/dev-seed/*
 !data/dev-seed/lokal.sql.gz
+!data/dev-seed/maks.sql.gz
 *.http

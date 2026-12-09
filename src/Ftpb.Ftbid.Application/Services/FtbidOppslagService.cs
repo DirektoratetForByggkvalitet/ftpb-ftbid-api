@@ -51,6 +51,9 @@ public sealed class FtbidOppslagService(IFtbidRepository repository, FtbidOption
             Tiltakstyper = prosjekt.Tiltakstyper, AnsvarligSokerOrganisasjonsnummer = prosjekt.AnsvarligSokerOrganisasjonsnummer,
             Eiendom = prosjekt.Eiendom.OrderBy(e => e.Rekkefolge).Select(EiendomResult.FromEntity).ToList(),
             Tilknytninger = prosjekt.Identifikasjonsmetadata.OrderBy(m => m.Arkivreferanse)
-                .Select(m => new Tilknytning(m.Arkivreferanse, m.Skjemametadata.Skjematype, m.Skjemametadata.Tiltakstyper)).ToList() };
+                .Select(m => new Tilknytning(m.Arkivreferanse, m.Skjemametadata.Skjematype, m.Skjemametadata.Tiltakstyper)
+                {
+                    Opprettet = m.Skjemametadata.Opprettet
+                }).ToList() };
     }
 }
