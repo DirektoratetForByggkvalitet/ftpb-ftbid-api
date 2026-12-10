@@ -125,6 +125,9 @@ public sealed class DevdataImportTests : IAsyncLifetime
                 tilknytning.Skjemametadata.Tiltakstyper);
             Assert.Equal(new DateTimeOffset(2024, 5, 31, 7, 16, 14, 380, TimeSpan.Zero),
                 tilknytning.Skjemametadata.Opprettet);
+            var prosjekt = await _database.Ftbider.AsNoTracking().SingleAsync(p => p.Ean == "707338700000000045");
+            Assert.Equal(["nyttbyggboligformal", "nyttbyggover70m2"], prosjekt.Tiltakstyper);
+            Assert.Equal(TiltakstypeSett.ComputeHash(prosjekt.Tiltakstyper), prosjekt.TiltakstyperHash);
             Assert.Equal(357, await _database.Kommuner.CountAsync());
             Assert.True(await _database.Kommuner.AnyAsync(k => k.Kommunenummer == "4626"));
         }
@@ -135,6 +138,8 @@ public sealed class DevdataImportTests : IAsyncLifetime
             .ExecuteUpdateAsync(update => update.SetProperty(k => k.GyldigFra, gyldigFra));
         await _database.Skjemametadata.Where(m => m.Arkivreferanse == urn)
             .ExecuteUpdateAsync(update => update.SetProperty(m => m.Skjematype, "Endret etter MAKS-import"));
+        await _database.Ftbider.Where(p => p.Ean == "707338700000000045")
+            .ExecuteUpdateAsync(update => update.SetProperty(p => p.Tiltakstyper, new List<string> { "Endret etter oppdatering" }));
 
         using var startetPaNytt = CreateFactory();
         using var klient = startetPaNytt.CreateClient();
@@ -143,6 +148,8 @@ public sealed class DevdataImportTests : IAsyncLifetime
         Assert.Equal(gyldigFra, (await _database.Kommuner.SingleAsync(k => k.Kommunenummer == "0301")).GyldigFra);
         Assert.Equal("Endret etter MAKS-import",
             (await _database.Skjemametadata.SingleAsync(m => m.Arkivreferanse == urn)).Skjematype);
+        Assert.Equal(["Endret etter oppdatering"],
+            (await _database.Ftbider.SingleAsync(p => p.Ean == "707338700000000045")).Tiltakstyper);
 
         WebApplicationFactory<Program> CreateFactory() =>
             new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder

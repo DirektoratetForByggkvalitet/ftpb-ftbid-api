@@ -94,7 +94,11 @@ var importDevdata = builder.Configuration.GetValue<bool>("Database:ImporterDevda
 var erDevEllerTest = app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Test");
 if (importDevdata && !erDevEllerTest)
     throw new InvalidOperationException("Database:ImporterDevdata er bare tillatt i Development og Test.");
-if (args.Contains("--migrer", StringComparer.Ordinal) || args.Contains("--importer", StringComparer.Ordinal))
+var oppdaterTiltakstyperLokalt = args.Contains("--oppdater-tiltakstyper", StringComparer.Ordinal);
+if (oppdaterTiltakstyperLokalt && !app.Environment.IsEnvironment("Local"))
+    throw new InvalidOperationException("--oppdater-tiltakstyper er bare tillatt i Local.");
+if (args.Contains("--migrer", StringComparer.Ordinal) || args.Contains("--importer", StringComparer.Ordinal) ||
+    oppdaterTiltakstyperLokalt)
 {
     using var scope = app.Services.CreateScope();
     var database = scope.ServiceProvider.GetRequiredService<FtbidDbContext>();
@@ -106,6 +110,8 @@ if (args.Contains("--migrer", StringComparer.Ordinal) || args.Contains("--import
         await scope.ServiceProvider.GetRequiredService<IReferansedataImportService>()
             .ImportAsync(args[index + 1]);
     }
+    if (oppdaterTiltakstyperLokalt)
+        await OppdaterTiltakstyperAsync(database);
     return;
 }
 if (builder.Configuration.GetValue<bool>("Database:MigrerVedOppstart") || importDevdata)
@@ -122,6 +128,13 @@ if (importDevdata)
     app.Logger.LogInformation("Devdata: {Resultat}", imported ? "Importert fra lokalt snapshot" : "Allerede importert");
     var maksImportert = await DevdataImport.ImporterMaksAsync(database, Path.Combine(devdata, "maks.sql.gz"));
     app.Logger.LogInformation("MAKS: {Resultat}", maksImportert ? "Metadata importert" : "Allerede importert");
+    await OppdaterTiltakstyperAsync(database);
+}
+
+async Task OppdaterTiltakstyperAsync(FtbidDbContext database)
+{
+    var oppdatert = await DevdataImport.OppdaterTiltakstyperAsync(database);
+    app.Logger.LogInformation("Tiltakstyper på ftbid: {Resultat}", oppdatert ? "Oppdatert fra tilknytninger" : "Allerede oppdatert");
 }
 if (erDevEllerTest)
 {

@@ -513,6 +513,13 @@ Dev- og test-imaget inkluderer også `data/dev-seed/maks.sql.gz`. Når `Database
 
 Hvert miljø registrerer `maks-metadata-v1` i `public.__devdata_import` i samme transaksjon som oppdateringene. Dette gjør at databaser med det gamle snapshotet får MAKS-oppdateringen ved neste deploy, og at senere deploys lar endringer gjort etter importen stå. Produksjonsimaget inneholder ikke MAKS-filen.
 
+Etter MAKS-importen lagres de unike tiltakstypene fra alle tilknytninger på hver berørt ftbid. Eksisterende prosjekttyper erstattes der tilknytningene har tiltakstyper, og prosjekter uten slike typer beholder sine verdier. Oppdateringen og dubletthashen lagres sammen med markeringen `tiltakstyper-fra-tilknytninger-v1` i én transaksjon. For å kjøre engangsoppdateringen på den lokale Compose-databasen:
+
+```sh
+docker compose build api
+docker compose run --rm --no-deps api --oppdater-tiltakstyper
+```
+
 For å gjenskape den versjonerte importfilen fra det samme uttrekket:
 
 ```sh

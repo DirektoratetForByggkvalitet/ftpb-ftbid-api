@@ -1,5 +1,8 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Ftpb.Ftbid.Domain.Prosjekter;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -13,14 +16,19 @@ public static class DevdataImport
 
     /// <summary>Returnerer true ved import, false når importen allerede er utført.</summary>
     public static Task<bool> ImportAsync(FtbidDbContext database, string filePath) =>
-        ImporterAsync(database, filePath, ImportId, krevTommeTabeller: true);
+        KjorEnGangAsync(database, ImportId, transaction => ImporterFilAsync(database, transaction, filePath, krevTommeTabeller: true));
 
     /// <summary>Beriker eksisterende tilknytninger én gang per database.</summary>
     public static Task<bool> ImporterMaksAsync(FtbidDbContext database, string filePath) =>
-        ImporterAsync(database, filePath, "maks-metadata-v1", krevTommeTabeller: false);
+        KjorEnGangAsync(database, "maks-metadata-v1", transaction =>
+            ImporterFilAsync(database, transaction, filePath, krevTommeTabeller: false));
 
-    private static async Task<bool> ImporterAsync(FtbidDbContext database, string filePath, string importId,
-        bool krevTommeTabeller)
+    /// <summary>Lagrer tiltakstypene fra tilknytninger på de tilhørende ftbid-ene én gang.</summary>
+    public static Task<bool> OppdaterTiltakstyperAsync(FtbidDbContext database) =>
+        KjorEnGangAsync(database, "tiltakstyper-fra-tilknytninger-v1", _ => LagreTiltakstyperAsync(database));
+
+    private static async Task<bool> KjorEnGangAsync(FtbidDbContext database, string importId,
+        Func<IDbContextTransaction, Task<string>> importer)
     {
         await using var transaction = await database.Database.BeginTransactionAsync();
         await database.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7099999)");
@@ -36,6 +44,16 @@ public static class DevdataImport
             return false;
         }
 
+        var hash = await importer(transaction);
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO public.__devdata_import (id, sha256) VALUES ({importId}, {hash})");
+        await transaction.CommitAsync();
+        return true;
+    }
+
+    private static async Task<string> ImporterFilAsync(FtbidDbContext database, IDbContextTransaction transaction,
+        string filePath, bool krevTommeTabeller)
+    {
         if (krevTommeTabeller)
         {
             // Lås tabellene, slik at andre skrivere ikke kan fylle dem mellom kontroll og import.
@@ -55,15 +73,50 @@ public static class DevdataImport
         await using var pakket = new GZipStream(fil, CompressionMode.Decompress);
         using var leser = new StreamReader(pakket);
         var sql = await leser.ReadToEndAsync();
-        var hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(sql)));
         await using var command = database.Database.GetDbConnection().CreateCommand();
         command.Transaction = transaction.GetDbTransaction();
         command.CommandTimeout = 300;
         command.CommandText = sql;
         await command.ExecuteNonQueryAsync();
-        await database.Database.ExecuteSqlInterpolatedAsync(
-            $"INSERT INTO public.__devdata_import (id, sha256) VALUES ({importId}, {hash})");
-        await transaction.CommitAsync();
-        return true;
+        return Hash(sql);
+    }
+
+    private static async Task<string> LagreTiltakstyperAsync(FtbidDbContext database)
+    {
+        await database.Database.ExecuteSqlRawAsync("""
+            LOCK TABLE skjemametadata, identifikasjonsmetadata, ftbid IN SHARE ROW EXCLUSIVE MODE
+            """);
+        var prosjekter = await database.Database.SqlQueryRaw<ProsjektTiltakstyper>("""
+            SELECT kobling.ftbid AS "Ftbid",
+                   array_agg(DISTINCT type COLLATE "C" ORDER BY type COLLATE "C") AS "Tiltakstyper"
+            FROM identifikasjonsmetadata kobling
+            JOIN skjemametadata skjema USING (arkivreferanse)
+            CROSS JOIN LATERAL unnest(skjema.tiltakstyper) AS type
+            GROUP BY kobling.ftbid
+            ORDER BY kobling.ftbid
+            """).ToListAsync();
+        var endringer = prosjekter.Select(prosjekt =>
+        {
+            var typer = prosjekt.Tiltakstyper.DistinctBy(TiltakstypeSett.NormalizeText, StringComparer.Ordinal).ToArray();
+            return new { ean = prosjekt.Ftbid, tiltakstyper = typer, tiltakstyper_hash = TiltakstypeSett.ComputeHash(typer) };
+        });
+        var data = JsonSerializer.Serialize(endringer);
+        await database.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE ftbid AS prosjekt
+            SET tiltakstyper = data.tiltakstyper, tiltakstyper_hash = data.tiltakstyper_hash
+            FROM jsonb_to_recordset(CAST({data} AS jsonb)) AS data(ean text, tiltakstyper text[], tiltakstyper_hash text)
+            WHERE prosjekt.ean = data.ean
+              AND (prosjekt.tiltakstyper, prosjekt.tiltakstyper_hash) IS DISTINCT FROM
+                  (data.tiltakstyper, data.tiltakstyper_hash)
+            """);
+        return Hash(data);
+    }
+
+    private static string Hash(string verdi) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(verdi)));
+
+    private sealed class ProsjektTiltakstyper
+    {
+        public string Ftbid { get; set; } = "";
+        public string[] Tiltakstyper { get; set; } = [];
     }
 }
