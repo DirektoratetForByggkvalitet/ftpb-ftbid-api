@@ -41,7 +41,9 @@ dotnet restore
 dotnet run --project src/Ftpb.Ftbid.Api
 ```
 
-API-et kjører på `http://localhost:5080`. Swagger UI finnes på `/swagger`, OpenAPI-dokumentet på `/openapi/v1.json`, databaseberedskap på `/helse` og prosesshelse på `/helse/levende`. Databaseberedskap kontrollerer tilkobling og ftbid-tabellen og returnerer 503 ved databasefeil. Prosesshelse kontrollerer at API-prosessen svarer.
+API-et kjører på `http://localhost:5080`. RapiDoc finnes på `/dokumentasjon.html`, Swagger UI på `/swagger` og OpenAPI-dokumentet på `/openapi/v1.json`. Alle tre styres av `Swagger:Aktivert`, som er av i Production. Databaseberedskap på `/helse` kontrollerer tilkobling og ftbid-tabellen og returnerer 503 ved databasefeil. Prosesshelse på `/helse/levende` kontrollerer at API-prosessen svarer.
+
+Oppdater [innledningen for integratører](src/Ftpb.Ftbid.Api/Dokumentasjon/innledning.md) når kontrakten endres. `OpenApiResponseTests` sammenligner HTTP-status og medietype fra API-kall med OpenAPI-dokumentet.
 
 API-containerens port 8080 publiseres som `localhost:5080`. PostgreSQL og API-et kommuniserer på Compose-nettverket.
 

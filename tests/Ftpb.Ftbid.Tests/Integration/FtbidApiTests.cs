@@ -493,7 +493,16 @@ public sealed class FtbidApiTests(PostgresApiFixture fixture)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/helse")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/helse/levende")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/swagger/index.html")).StatusCode);
+        using var rapidoc = await client.GetAsync("/dokumentasjon.html");
+        Assert.Equal(HttpStatusCode.OK, rapidoc.StatusCode);
+        Assert.Equal("text/html", rapidoc.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("spec-url=\"./openapi/v1.json\"", await rapidoc.Content.ReadAsStringAsync());
         using var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
+        var description = document.RootElement.GetProperty("info").GetProperty("description").GetString();
+        Assert.Contains("## Om tjenesten", description);
+        Assert.Contains(PostgresApiFixture.Issuer + "token", description);
+        Assert.Contains("dibk:bygg/ftbid.les", description);
+        Assert.DoesNotContain("{{", description);
         var stier = document.RootElement.GetProperty("paths");
         Assert.Equal(6, stier.EnumerateObject().Count());
         Assert.True(stier.GetProperty("/api/ftbid/eiendom").TryGetProperty("get", out _));
@@ -553,7 +562,7 @@ public sealed class FtbidApiTests(PostgresApiFixture fixture)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/helse/levende")).StatusCode);
     }
 
-    /// <summary>Produksjonsmiljøet tilbyr helse, men eksponerer ikke Swagger eller OpenAPI.</summary>
+    /// <summary>Produksjonsmiljøet tilbyr helse med API-dokumentasjonen slått av.</summary>
     [Fact]
     public async Task SwaggerErAvskruddIProduksjon()
     {
@@ -562,6 +571,7 @@ public sealed class FtbidApiTests(PostgresApiFixture fixture)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/helse")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/swagger/index.html")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/openapi/v1.json")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/dokumentasjon.html")).StatusCode);
     }
 
     /// <summary>Importen kan gjentas og oppdatere referansedata uten duplikater.</summary>

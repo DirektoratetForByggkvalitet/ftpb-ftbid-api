@@ -27,6 +27,8 @@ public sealed class FtbidEiendomController(IFtbidEiendomService service) : Contr
     /// <summary>Legger til en eiendom. Hent prosjektet for å se eiendommens ID.</summary>
     [HttpPost("{ftbid}/eiendom")]
     [Authorize(Policy = MaskinportenAuthentication.Endre)]
+    [EndpointSummary("Legg til en eiendom")]
+    [EndpointDescription("Send én eiendom med identifikasjon og eventuelle adresser. Ved 204 kan du slå opp prosjektet for å finne eiendommens ID. Ukjent ftbid gir 400.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> AddAsync(string ftbid, [FromBody] Eiendomsdata eiendom, CancellationToken cancellationToken)
     {
@@ -37,6 +39,8 @@ public sealed class FtbidEiendomController(IFtbidEiendomService service) : Contr
     /// <summary>Erstatter eiendommen og hele adresselisten, med uendret ID.</summary>
     [HttpPut("{ftbid}/eiendom/{eiendomId:long}")]
     [Authorize(Policy = MaskinportenAuthentication.Endre)]
+    [EndpointSummary("Erstatt en eiendom")]
+    [EndpointDescription("Send hele eiendommen, inkludert adresser du vil beholde. Eiendommens ID beholdes. Ukjent ftbid eller en eiendoms-ID som ikke tilhører prosjektet, gir 400.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ReplaceAsync(string ftbid, long eiendomId, [FromBody] Eiendomsdata eiendom, CancellationToken cancellationToken)
     {
@@ -47,6 +51,8 @@ public sealed class FtbidEiendomController(IFtbidEiendomService service) : Contr
     /// <summary>Sletter eiendommen hvis den finnes. En ftbid kan ha null eiendommer.</summary>
     [HttpDelete("{ftbid}/eiendom/{eiendomId:long}")]
     [Authorize(Policy = MaskinportenAuthentication.Endre)]
+    [EndpointSummary("Slett en eiendom")]
+    [EndpointDescription("En eiendom som mangler på prosjektet, gir 204 uten endringer. Ukjent ftbid gir 400.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> RemoveAsync(string ftbid, long eiendomId, CancellationToken cancellationToken)
     {

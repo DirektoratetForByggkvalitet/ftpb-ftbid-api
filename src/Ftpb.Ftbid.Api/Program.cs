@@ -1,4 +1,5 @@
 using System;
+using Ftpb.Ftbid.Api.Authentication;
 using Ftpb.Ftbid.Api.Configuration;
 using Ftpb.Ftbid.Api.ErrorHandling;
 using Ftpb.Ftbid.Api.HealthChecks;
@@ -27,7 +28,14 @@ var serilogEnabled = builder.Configuration.GetValue("Serilog:Enabled", true);
 if (serilogEnabled)
     builder.Host.UseSerilog((context, logging) =>
         SerilogConfiguration.ConfigureLogging(logging, context.Configuration, "logs-ftbid-backend"));
-var maskinportenEnabled = builder.Configuration.GetValue("Maskinporten:Aktivert", true);
+var dokumentasjonAktivert = builder.Configuration.GetValue<bool>("Swagger:Aktivert");
+var maskinporten = builder.Configuration.GetSection("Maskinporten").Get<MaskinportenOptions>() ?? new();
+var innledning = dokumentasjonAktivert
+    ? File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Dokumentasjon", "innledning.md"))
+        .Replace("{{maskinporten}}", maskinporten.Issuer.TrimEnd('/') + "/token", StringComparison.Ordinal)
+        .Replace("{{lesScope}}", maskinporten.ReadScope, StringComparison.Ordinal)
+        .Replace("{{endreScope}}", maskinporten.WriteScope, StringComparison.Ordinal)
+    : null;
 builder.Services.AddFtbidServices(builder.Configuration, builder.Environment);
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
@@ -76,8 +84,8 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SchemaFilter<TilknytningSchemaFilter>();
     options.OperationFilter<FtbidSokOperationFilter>();
-    options.SwaggerDoc("v1", new OpenApiInfo { Title = "Ftbid-servicen", Version = "v1", Description = "Prosjektidentifikatorer og identifikasjonsmetadata." });
-    if (maskinportenEnabled)
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "Ftbid-servicen", Version = "v1", Description = innledning });
+    if (maskinporten.Enabled)
     {
         options.AddSecurityDefinition("Maskinporten", new OpenApiSecurityScheme
         { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT", Description = builder.Environment.IsEnvironment("Local") || builder.Environment.IsDevelopment()
@@ -156,8 +164,9 @@ app.MapHealthChecks("/helse", new HealthCheckOptions
     { Status = rapport.Status == Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy ? "Frisk" : "Usunn", Beskrivelse = rapport.Status == Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy ? "Servicen og PostgreSQL er tilgjengelige." : "Databasen er ikke klar." })
 }).AllowAnonymous();
 app.MapGet("/helse/levende", () => Results.Ok(new { Status = "Tilgjengelig" })).AllowAnonymous().ExcludeFromDescription();
-if (builder.Configuration.GetValue<bool>("Swagger:Aktivert"))
+if (dokumentasjonAktivert)
 {
+    app.UseStaticFiles();
     app.UseSwagger(options => options.RouteTemplate = "openapi/{documentName}.json");
     app.UseSwaggerUI(options => { options.SwaggerEndpoint("/openapi/v1.json", "Ftbid-servicen v1"); options.DocumentTitle = "Ftbid-servicen"; });
 }

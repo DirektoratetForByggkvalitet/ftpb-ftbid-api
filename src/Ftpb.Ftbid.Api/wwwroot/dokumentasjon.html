@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FtBID API-dokumentasjon</title>
+  <script type="module" src="https://unpkg.com/rapidoc@15.0.0/dist/rapidoc-min.js"
+    integrity="sha384-DCySZwnB3NGXX0bVjItLySh4uGM+fAXwCtsOaIsfeKcFNiaP8txGmu8ax8Pm3p3H"
+    crossorigin="anonymous"></script>
+  <style>
+    body { margin: 0; }
+    rapi-doc { display: block; height: 100vh; height: 100dvh; }
+  </style>
+</head>
+<body>
+  <rapi-doc
+    spec-url="./openapi/v1.json"
+    render-style="read"
+    info-description-headings-in-navbar="true"
+    allow-spec-url-load="false"
+    allow-spec-file-load="false"
+    schema-style="tree"
+    schema-description-expanded="true"
+    default-schema-tab="schema"
+    show-method-in-nav-bar="as-colored-block"
+    use-path-in-nav-bar="true">
+    <span slot="logo">FtBID</span>
+  </rapi-doc>
+  <noscript>RapiDoc krever JavaScript. Du kan hente <a href="./openapi/v1.json">OpenAPI-dokumentet</a> direkte.</noscript>
+</body>
+</html>
