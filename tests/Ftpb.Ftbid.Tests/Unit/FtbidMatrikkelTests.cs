@@ -153,6 +153,7 @@ public sealed class FtbidMatrikkelTests
         public Task RemoveAsync(string ftbid, long eiendomId, CancellationToken cancellationToken) { EndretFtbid = ftbid; EiendomId = eiendomId; Fjernet = true; return Task.CompletedTask; }
         public Task<IReadOnlyList<FtbidEntity>> GetAsync(string ftbid, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<FtbidEntity>>([Opprettet!]);
         public Task TilknyttAsync(string ftbid, IReadOnlyList<Tilknytning> tilknytninger, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task FjernRapporttilknytningAsync(string ftbid, string referanseId, CancellationToken cancellationToken) => throw new NotSupportedException();
         Task<PagedResult<FtbidEntity>> IFtbidRepository.ListAsync(Pagination pagination, CancellationToken cancellationToken) => throw new NotSupportedException();
         Task<PagedResult<Ftpb.Ftbid.Domain.Prosjekter.Eiendom>> IFtbidEiendomRepository.ListAsync(Pagination pagination, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<FtbidEntity>> SearchAsync(FtbidSok filter, CancellationToken cancellationToken) => throw new NotSupportedException();

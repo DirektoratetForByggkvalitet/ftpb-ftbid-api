@@ -34,6 +34,10 @@ public sealed class TilknytningSchemaFilter : ISchemaFilter
             referanse.Description = "Gyldig URN etter RFC 8141 (syntaks), maksimalt 80 tegn. Eksempel: urn:dibk:bygg:innsending-id:65465411-34184-13213. Ugyldig URN gir 400 med feilkode V0073. Metadata registreres eller oppdateres ved tilknytning.";
         }
         else
+        {
             referanse.Description = "Referanse til skjema, rapport eller annen ressurs. Eldre referanser returneres uendret og kan mangle URN-format.";
+            if (schema.Properties?["Rapporttype"] is OpenApiSchema rapporttype)
+                rapporttype.Description = "Stabil typekode fra bærekraftsrapportens referanse. Null for andre tilknytninger.";
+        }
     }
 }

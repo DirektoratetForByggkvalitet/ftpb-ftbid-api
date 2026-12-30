@@ -227,12 +227,15 @@ namespace Ftpb.Ftbid.Infrastructure.Migrations
                         .HasColumnName("arkivreferanse");
 
                     b.Property<string>("Ftbid")
-                        .IsRequired()
                         .HasMaxLength(18)
                         .HasColumnType("character varying(18)")
                         .HasColumnName("ftbid");
 
-                    b.HasKey("Arkivreferanse");
+                    b.HasKey("Arkivreferanse", "Ftbid");
+
+                    b.HasIndex("Arkivreferanse")
+                        .IsUnique()
+                        .HasFilter("arkivreferanse NOT LIKE 'urn:dibk:bygg:baerekraft:%'");
 
                     b.HasIndex("Ftbid");
 
@@ -352,8 +355,8 @@ namespace Ftpb.Ftbid.Infrastructure.Migrations
             modelBuilder.Entity("Ftpb.Ftbid.Domain.Prosjekter.Identifikasjonsmetadata", b =>
                 {
                     b.HasOne("Ftpb.Ftbid.Domain.Referansedata.Skjemametadata", "Skjemametadata")
-                        .WithOne()
-                        .HasForeignKey("Ftpb.Ftbid.Domain.Prosjekter.Identifikasjonsmetadata", "Arkivreferanse")
+                        .WithMany()
+                        .HasForeignKey("Arkivreferanse")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

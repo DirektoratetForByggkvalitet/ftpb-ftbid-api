@@ -3,6 +3,7 @@ using Ftpb.Ftbid.Application.Contracts;
 using Ftpb.Ftbid.Application.Repositories;
 using Ftpb.Ftbid.Application.Validation;
 using Ftpb.Ftbid.Domain.Errors.Exceptions;
+using Ftpb.Ftbid.Domain.Referansedata;
 using static Ftpb.Ftbid.Application.Validation.FtbidValidation;
 
 namespace Ftpb.Ftbid.Application.Services;
@@ -23,6 +24,8 @@ public sealed class FtbidTilknytningService(IFtbidRepository repository, FtbidOp
             if (tilknytning is null)
                 throw new RequiredValueMissingException("Tilknytninger");
             var referanse = UrnValidation.RequireUrn(RequireText(tilknytning.ReferanseId, "ReferanseId", 80));
+            if (Rapportreferanse.ErReservert(referanse) && Rapportreferanse.HentType(referanse) is null)
+                throw new UgyldigRapportreferanseException();
             if (tilknytning.Typebeskrivelse?.Length > 500)
                 throw new TextTooLongException("Typebeskrivelse", 500);
             if (tilknytning.Tiltakstyper is null || tilknytning.Tiltakstyper.Any(string.IsNullOrWhiteSpace))
@@ -30,5 +33,15 @@ public sealed class FtbidTilknytningService(IFtbidRepository repository, FtbidOp
             return new Tilknytning(referanse, tilknytning.Typebeskrivelse, tilknytning.Tiltakstyper);
         }).ToList();
         return repository.TilknyttAsync(ftbid, tilknytninger, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task FjernRapporttilknytningAsync(string ftbid, string? referanseId, CancellationToken cancellationToken = default)
+    {
+        var normalisertFtbid = NormalizeFtbid(ftbid, settings);
+        var referanse = RequireText(referanseId, "ReferanseId", 80);
+        if (Rapportreferanse.HentType(referanse) is null)
+            throw new UgyldigRapportreferanseException();
+        return repository.FjernRapporttilknytningAsync(normalisertFtbid, referanse, cancellationToken);
     }
 }

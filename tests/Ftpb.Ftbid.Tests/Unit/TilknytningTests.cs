@@ -122,6 +122,7 @@ public sealed class TilknytningTests
     {
         public string? Referanse { get; private set; }
         public Task TilknyttAsync(string ftbid, IReadOnlyList<Tilknytning> tilknytninger, CancellationToken cancellationToken) { Referanse = tilknytninger.Single().ReferanseId; return Task.CompletedTask; }
+        public Task FjernRapporttilknytningAsync(string ftbid, string referanseId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string> CreateAsync(FtbidEntity prosjekt, string gs1Prefiks, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<FtbidEntity>> GetAsync(string ftbid, CancellationToken cancellationToken) => throw new NotSupportedException();
         Task<PagedResult<FtbidEntity>> IFtbidRepository.ListAsync(Pagination pagination, CancellationToken cancellationToken) => throw new NotSupportedException();

@@ -33,7 +33,11 @@ Ved paginering starter `Side` på 1 og hver side har inntil 50 treff. Hent neste
 
 Send en ikke-tom liste i `Tilknytninger`. Hver `ReferanseId` må være en gyldig URN på høyst 80 tegn etter trimming. Du kan for eksempel bruke `urn:dibk:bygg:innsending-id:123456789`. Bruk `Typebeskrivelse` og `Tiltakstyper` til å registrere metadata for referansen.
 
-Hele listen valideres og lagres samlet. Tilknytninger du utelater, beholdes. En referanse kan være knyttet til én FtBID om gangen. Sender du referansen til en annen FtBID, flyttes den dit. Eldre tilknytninger kan returneres med referanser som ikke er URN-er.
+Hele listen valideres og lagres samlet. Tilknytninger du utelater, beholdes. Referanser utenfor bærekraftsregisterets prefiks flyttes når de sendes til en annen FtBID. Eldre tilknytninger kan returneres med referanser som ikke er URN-er.
+
+Bærekraftsregisteret bruker `urn:dibk:bygg:baerekraft:<rapporttype>:<rapport-id>`, for eksempel `urn:dibk:bygg:baerekraft:ombruk:1234`. En slik rapport kan knyttes til flere FtBID-er og har felles metadata for alle koblingene. Oppslag og søk returnerer typekoden i `Rapporttype`.
+
+Bruk `DELETE /api/ftbid/{ftbid}/tilknytninger?referanseId=...` med URL-kodet rapportreferanse for å fjerne koblingen til én FtBID. En allerede fjernet kobling gir også `204`.
 
 ## Autentisering og tilgang
 
@@ -43,8 +47,9 @@ Med Maskinporten aktivert henter du et tilgangstoken fra `{{maskinporten}}` og s
 | --- | --- |
 | `{{lesScope}}` | Søk, oppslag og listing av prosjekter og eiendommer. |
 | `{{endreScope}}` | Oppretting, tilknytning og endring av eiendommer. |
+| `{{rapportEndreScope}}` | Tilknytning og fjerning av bærekraftsrapporter, i tillegg til vanlig endrescope. |
 
-I Local og Development krever API-et bare at du sender et Bearer-token. I Test og Production validerer API-et tokenet og scopet.
+I Local og Development holder et Bearer-token for ordinære tilknytninger. Endringer av bærekraftsrapporter krever full validering av token og scopes i Test eller Production.
 
 ## Feilkoder
 
@@ -59,6 +64,7 @@ Feilsvar kan inneholde `ftbidFeil.Kode` i et ProblemDetails-objekt. Bruk koden f
 | `V0054` | 400 | FtBID finnes ikke ved tilknytning eller endring av eiendom. | Sjekk identifikatoren og miljøet, eller søk etter prosjektet. |
 | `V0071` | 400 | Eiendommen som skal erstattes, finnes ikke på denne FtBID-en. | Slå opp prosjektet og bruk riktig eiendoms-ID. |
 | `V0073` | 400 | `ReferanseId` er ikke en gyldig URN. | Kontroller URN-syntaksen. |
+| `V0074` | 400 | `ReferanseId` har ugyldig format for en bærekraftsrapport. | Kontroller prefikset, typekoden og rapport-ID. |
 |  | 401 | Token mangler eller kan ikke valideres. | Hent et gyldig token for miljøet og send det i `Authorization`. |
 |  | 403 | Tokenet gir ikke tilgang til operasjonen. | Kontroller at tokenet har riktig scope. |
 | `V0072` | 404 | Filtrert prosjektsøk ga ingen treff. | Kontroller eller utvid søkefiltrene. |
@@ -69,6 +75,7 @@ Feilsvar kan inneholde `ftbidFeil.Kode` i et ProblemDetails-objekt. Bruk koden f
 
 - Du kan gjenta søk og oppslag.
 - Samme tilknytning kan sendes på nytt til samme FtBID. Gjør det bare hvis referansen fortsatt skal høre til prosjektet, siden en tilknytning kan flytte den fra en annen FtBID.
+- Du kan gjenta fjerning av en rapporttilknytning. Koblinger til andre FtBID-er beholdes.
 - Du kan gjenta sletting av en eiendom. Når prosjektet finnes, gir en slettet eller ukjent eiendoms-ID fortsatt `204`.
 - Hvis du mistet svaret på en oppretting og sender samme forespørsel på nytt, kan du få `409`. Bruk `eksisterendeFtbid` fra svaret hvis det er prosjektet du opprettet.
 

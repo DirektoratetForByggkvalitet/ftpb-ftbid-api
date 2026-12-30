@@ -95,6 +95,10 @@ public sealed class PostgresApiFixture : IAsyncLifetime
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Test");
+            // Hold eksterne tjenester utenfor den delte API-testverten.
+            builder.UseSetting("ElasticApm:Enabled", "false");
+            builder.UseSetting("Serilog:Enabled", "false");
+            builder.UseSetting("Adresseberikelse:Aktivert", "false");
             builder.ConfigureServices(services => services.PostConfigure<JwtBearerOptions>(MaskinportenAuthentication.Scheme, options =>
             {
                 var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };

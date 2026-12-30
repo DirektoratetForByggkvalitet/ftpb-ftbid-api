@@ -141,7 +141,7 @@ INSERT INTO ftbid (ean, prosjektnavn, normalisert_prosjektnavn, prosjektnummer, 
 INSERT INTO skjemametadata (arkivreferanse, skjematype, tiltakstyper)
  SELECT arkivreferanse, NULL, ARRAY[]::text[] FROM v1_kobling ON CONFLICT (arkivreferanse) DO NOTHING;
 INSERT INTO identifikasjonsmetadata (arkivreferanse, ftbid)
- SELECT * FROM v1_kobling ON CONFLICT (arkivreferanse) DO NOTHING;
+ SELECT * FROM v1_kobling ON CONFLICT DO NOTHING;
 INSERT INTO eiendom (ftbid, rekkefolge, kommunenummer, gaardsnummer, bruksnummer, festenummer, seksjonsnummer)
  SELECT * FROM v1_matrikkel ON CONFLICT (ftbid, rekkefolge) DO NOTHING;
 INSERT INTO eiendomsadresse (eiendom_id, rekkefolge, adresselinje1)

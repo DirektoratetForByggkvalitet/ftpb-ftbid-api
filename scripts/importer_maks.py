@@ -108,7 +108,7 @@ WHERE (skjema.skjematype, skjema.tiltakstyper, skjema.opprettet)
 
 INSERT INTO identifikasjonsmetadata (arkivreferanse, ftbid)
 SELECT referanseid, ftbid FROM maks_treff WHERE ftbid IS NOT NULL
-ON CONFLICT (arkivreferanse) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 DELETE FROM identifikasjonsmetadata eldre
 USING maks_treff treff WHERE eldre.arkivreferanse = treff.eldre_referanse;

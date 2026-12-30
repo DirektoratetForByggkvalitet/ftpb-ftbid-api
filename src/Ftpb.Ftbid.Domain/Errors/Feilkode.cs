@@ -56,4 +56,6 @@ public enum Feilkode
     V0072,
     /// <summary>ReferanseId har ugyldig URN-syntaks.</summary>
     V0073,
+    /// <summary>ReferanseId har ugyldig format for en bærekraftsrapport.</summary>
+    V0074,
 }

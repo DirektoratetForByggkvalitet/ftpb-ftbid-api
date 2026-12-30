@@ -64,12 +64,30 @@ public sealed class PostgresFtbidRepository(FtbidDbContext database, IFtbidDuble
                 ON CONFLICT (arkivreferanse) DO UPDATE
                 SET skjematype = EXCLUDED.skjematype, tiltakstyper = EXCLUDED.tiltakstyper
                 """, cancellationToken);
-            await database.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO identifikasjonsmetadata (arkivreferanse, ftbid) VALUES ({metadata.ReferanseId}, {ftbid})
-                ON CONFLICT (arkivreferanse) DO UPDATE SET ftbid = EXCLUDED.ftbid
-                """, cancellationToken);
+            if (Rapportreferanse.ErReservert(metadata.ReferanseId))
+                await database.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO identifikasjonsmetadata (arkivreferanse, ftbid) VALUES ({metadata.ReferanseId}, {ftbid})
+                    ON CONFLICT (arkivreferanse, ftbid) DO NOTHING
+                    """, cancellationToken);
+            else
+                await database.Database.ExecuteSqlRawAsync(
+                    """
+                    INSERT INTO identifikasjonsmetadata (arkivreferanse, ftbid) VALUES ({0}, {1})
+                    ON CONFLICT (arkivreferanse) WHERE
+                    """ + " " + FtbidDbContext.EnkeltTilknytningsfilter + " DO UPDATE SET ftbid = EXCLUDED.ftbid",
+                    [metadata.ReferanseId, ftbid], cancellationToken);
         }
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task FjernRapporttilknytningAsync(string ftbid, string referanseId, CancellationToken cancellationToken)
+    {
+        if (!await database.Ftbider.AnyAsync(f => f.Ean == ftbid, cancellationToken))
+            throw new FtbidIkkeFunnetException(ftbid);
+
+        await database.Identifikasjonsmetadata.Where(m => m.Ftbid == ftbid && m.Arkivreferanse == referanseId)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <inheritdoc />

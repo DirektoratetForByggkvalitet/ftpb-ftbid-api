@@ -1,6 +1,7 @@
 using Ftpb.Ftbid.Api.Authentication;
 using Ftpb.Ftbid.Application.Contracts;
 using Ftpb.Ftbid.Application.Services;
+using Ftpb.Ftbid.Domain.Referansedata;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -11,7 +12,7 @@ namespace Ftpb.Ftbid.Api.Controllers;
 [ApiController]
 [Route("api/ftbid")]
 public sealed class FtbidController(IFtbidOpprettingService oppretting, IFtbidOppslagService oppslag,
-    IFtbidTilknytningService tilknytning) : ControllerBase
+    IFtbidTilknytningService tilknytning, IAuthorizationService authorization) : ControllerBase
 {
     /// <summary>Oppretter en ftbid etter kontroll av dubletter.</summary>
     [HttpPost]
@@ -33,7 +34,7 @@ public sealed class FtbidController(IFtbidOpprettingService oppretting, IFtbidOp
     [HttpPost("{ftbid}/tilknytninger")]
     [Authorize(Policy = MaskinportenAuthentication.Endre)]
     [EndpointSummary("Knytt skjema, rapport eller annen referanse til ftbid")]
-    [EndpointDescription("Angi ftbid i URL-en og send en ikke-tom liste Tilknytninger med ReferanseId, Typebeskrivelse og Tiltakstyper. ReferanseId må være en gyldig URN (RFC 8141-syntaks), maksimalt 80 tegn. Metadata registreres eller oppdateres fra forespørselen. Hele listen lagres atomisk. Ugyldig URN gir 400 med ProblemDetails og feilkode V0073. Flere referanser kan knyttes til samme ftbid; eksisterende tilknytninger som ikke er med i listen beholdes. Gjentatt tilknytning er idempotent; en referanse flyttes ved tilknytning til en annen ftbid. Oppslag og søk returnerer Tilknytninger med ReferanseId, Typebeskrivelse, Tiltakstyper og det valgfrie tidspunktet Opprettet.")]
+    [EndpointDescription("Send en ikke-tom liste Tilknytninger med ReferanseId (en gyldig URN på maksimalt 80 tegn), Typebeskrivelse og Tiltakstyper. Listen lagres atomisk. Referanser i urn:dibk:bygg:baerekraft: krever eget rapportendrescope i tillegg til vanlig endrescope og kan knyttes til flere ftbid-er. Øvrige referanser flyttes ved tilknytning til en annen ftbid. En ukjent ftbid gir 400/V0054.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
@@ -42,11 +43,34 @@ public sealed class FtbidController(IFtbidOpprettingService oppretting, IFtbidOp
     public async Task<IActionResult> TilknyttAsync([FromRoute] string ftbid,
         [FromBody] TilknyttFtbidRequest request, CancellationToken cancellationToken)
     {
+        if (request.Tilknytninger?.Any(t => Rapportreferanse.ErReservert(t?.ReferanseId)) == true &&
+            !(await authorization.AuthorizeAsync(User, MaskinportenAuthentication.EndreRapport)).Succeeded)
+            return Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Rapporttilknytninger krever rapportendrescope.");
+
         await tilknytning.TilknyttAsync(new TilknyttFtbid
         {
             Ftbid = ftbid,
             Tilknytninger = request.Tilknytninger
         }, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Fjerner en rapportreferanse fra én ftbid.</summary>
+    [HttpDelete("{ftbid}/tilknytninger")]
+    [Authorize(Policy = MaskinportenAuthentication.Endre)]
+    [EndpointSummary("Fjern tilknytningen til en bærekraftsrapport")]
+    [EndpointDescription("Angi ReferanseId som queryparameter. Krever rapportendrescope i tillegg til vanlig endrescope. Returnerer 204 også når rapporten allerede er frakoblet fra denne ftbid-en. En ukjent ftbid gir 400/V0054.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    public async Task<IActionResult> FjernRapporttilknytningAsync([FromRoute] string ftbid,
+        [FromQuery] string? referanseId, CancellationToken cancellationToken)
+    {
+        if (!(await authorization.AuthorizeAsync(User, MaskinportenAuthentication.EndreRapport)).Succeeded)
+            return Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Rapporttilknytninger krever rapportendrescope.");
+
+        await tilknytning.FjernRapporttilknytningAsync(ftbid, referanseId, cancellationToken);
         return NoContent();
     }
 

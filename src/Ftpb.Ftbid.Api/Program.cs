@@ -35,6 +35,7 @@ var innledning = dokumentasjonAktivert
         .Replace("{{maskinporten}}", maskinporten.Issuer.TrimEnd('/') + "/token", StringComparison.Ordinal)
         .Replace("{{lesScope}}", maskinporten.ReadScope, StringComparison.Ordinal)
         .Replace("{{endreScope}}", maskinporten.WriteScope, StringComparison.Ordinal)
+        .Replace("{{rapportEndreScope}}", maskinporten.ReportWriteScope, StringComparison.Ordinal)
     : null;
 builder.Services.AddFtbidServices(builder.Configuration, builder.Environment);
 builder.Services.AddControllers().AddJsonOptions(options =>

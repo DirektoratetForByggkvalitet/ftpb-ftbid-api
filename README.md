@@ -198,7 +198,7 @@ Send `POST /api/ftbid/{ftbid}/tilknytninger` med følgende JSON-body:
 }
 ```
 
-Send en ikke-tom liste `Tilknytninger`. Ftbid angis i URL-en og må finnes i `ftbid`. Referansemetadata opprettes eller oppdateres fra `Typebeskrivelse` (maksimalt 500 tegn, kan være null) og `Tiltakstyper` (kan være tom, men ikke null eller inneholde blanke verdier). Hele listen valideres og lagres atomisk. Tilknytninger som ikke er med i listen beholdes. Ved gjentatt `ReferanseId` i listen gjelder siste oppføring. Dette erstatter det tidligere enkeltfeltet `ReferanseId` på toppnivå. En referanse kan være tilknyttet én ftbid om gangen. Gjentatt tilknytning er idempotent; tilknytning til en annen ftbid flytter referansen. Full ftbid og de siste åtte sifrene kan brukes til oppslag; kortformen utvides med konfigurert GS1-prefiks og tre nuller.
+Send en ikke-tom liste `Tilknytninger`. Ftbid angis i URL-en og må finnes i `ftbid`. Referansemetadata opprettes eller oppdateres fra `Typebeskrivelse` (maksimalt 500 tegn, kan være null) og `Tiltakstyper` (kan være tom, men ikke null eller inneholde blanke verdier). Hele listen valideres og lagres atomisk. Tilknytninger som ikke er med i listen beholdes. Ved gjentatt `ReferanseId` i listen gjelder siste oppføring. Gjentatt tilknytning av samme referanse til samme ftbid er idempotent. Referanser utenfor bærekraftsregisterets prefiks flyttes ved tilknytning til en annen ftbid. Full ftbid og de siste åtte sifrene kan brukes til oppslag og tilknytning. Kortformen utvides med konfigurert GS1-prefiks og tre nuller.
 
 `ReferanseId` er påkrevd og må være en syntaktisk gyldig URN etter [RFC 8141](https://www.rfc-editor.org/rfc/rfc8141.html), med maksimalt 80 tegn etter trimming. URN-en må ha prefikset `urn:`, et navnerom med 2–32 ASCII-bokstaver/sifre/bindestrek (bokstav eller siffer først og sist), og en ikke-tom navneromsspesifikk referanse. Mellomrom og uescaped Unicode er ikke tillatt; prosentkoding må ha to heksadesimale sifre. Valgfrie r-, q- og fragmentkomponenter støttes. Det gjøres ikke oppslag i navneromsregistre. Ugyldig URN gir HTTP 400 med ProblemDetails, en norsk feilmelding som nevner `ReferanseId` og feilkode `V0073`. Manglende verdi gir `V0042`, og for lang verdi gir `V0047`.
 
@@ -222,6 +222,22 @@ Oppslag og søk returnerer for eksempel:
 ```
 
 Dette er en kontraktsendring: klienter må erstatte `TilknyttedeSkjemaer`, `Arkivreferanse` og `Skjematype` med de nye API-feltnavnene. `Arkivreferanse` mappes til `ReferanseId` og `Skjematype` til `Typebeskrivelse`. Metadata for rapporter og andre ressurser registreres på samme måte som skjemametadata. Tilknytninger fra MAKS-importen returneres med URN og `Opprettet`. Andre eldre tilknytninger kan fortsatt ha en referanse uten URN-format og mangle typebeskrivelse eller tidspunkt. URN-kravet gjelder nye tilknytningsforespørsler.
+
+#### Bærekraftsrapporter
+
+Bruk `urn:dibk:bygg:baerekraft:<rapporttype>:<rapport-id>`, for eksempel `urn:dibk:bygg:baerekraft:klimagass:1234`. Avtal korte, stabile typekoder med DiBK før integrasjonen tas i bruk. Typekoder bruker små ASCII-bokstaver og sifre med eventuell bindestrek mellom ord. Rapport-ID kan inneholde ASCII-bokstaver, sifre, punktum, bindestrek, understrek og tilde. Grensen på 80 tegn gjelder hele referansen. Ugyldig rapportformat gir `400/V0074`. Oppslag og søk returnerer typekoden i `Rapporttype` slik at konsumenter kan filtrere på den. Feltet er `null` for andre tilknytninger. Bruk `Typebeskrivelse` til visning.
+
+En slik rapport kan knyttes til flere ftbid-er. Metadata er felles for rapportreferansen på tvers av alle koblinger. Send `DELETE /api/ftbid/{ftbid}/tilknytninger?referanseId=...` med URL-kodet referanse for å fjerne koblingen til akkurat den ftbid-en. Svaret er `204` også ved gjentakelse. Ved erstatning kan registeret knytte til den nye rapporten og deretter fjerne den gamle med et eget kall.
+
+POST med minst én referanse under det reserverte prefikset, og DELETE, krever både vanlig endrescope og `Maskinporten:RapportEndreScope` (standard `dibk:bygg/ftbid.rapport.endre`). Gi rapportscopet til registerets integrasjon i Maskinporten. Rapporter kan endres i Test eller Production med full tokenvalidering aktivert. Eksisterende referanser beholder ID-ene sine ved databasemigrering.
+
+Rull ut databasen og API-et samordnet. Stans tilknytningsskriving fra gamle API-instanser før migrasjonen `TillatRapporttilknytningTilFlereFtbider`, og start skriving igjen med den nye versjonen. Nedmigrering krever at eventuelle rapporter med flere koblinger først er avklart.
+
+| Operasjon | Resultat når gyldig FtBID er ukjent eller søket er tomt |
+| --- | --- |
+| Direkte oppslag `GET /api/ftbid/{ftbid}` | `200` med `[]` |
+| Søk med filtre `GET /api/ftbid?...` | `404/V0072` |
+| Tilknytning og fjerning | `400/V0054` |
 
 
 ### Endre eiendommer
@@ -292,6 +308,7 @@ Regler med samme betydning gjenbruker NIREGs kode. Ftbids egne regler har koder 
 | V0052 | UgyldigFtbidException |
 | V0053 | ArkivreferanseIkkeFunnetException (referansen finnes ikke i metadata) |
 | V0073 | UgyldigUrnException |
+| V0074 | UgyldigRapportreferanseException |
 | V0054 | FtbidIkkeFunnetException |
 | V0055 | UgyldigeReferansedataException |
 | V0056 | UgyldigeSkjemametadataException |
@@ -330,7 +347,7 @@ Forventede valideringsfeil gir 400, inkludert ukjent ftbid eller ReferanseId ved
 
 ## Maskinporten
 
-`Maskinporten:Aktivert` er satt til `true` i alle fem innstillingsfiler: felles `appsettings.json` samt `Local`, `Development`, `Test` og `Production`. Flagget kan fortsatt overstyres med `Maskinporten__Aktivert`. En endring krever omstart. Når flagget er av, er ftbid-endepunktene åpne uten token og Swagger viser ingen autentiseringskrav.
+`Maskinporten:Aktivert` er satt til `true` i alle fem innstillingsfiler: felles `appsettings.json` samt `Local`, `Development`, `Test` og `Production`. Flagget kan fortsatt overstyres med `Maskinporten__Aktivert`. En endring krever omstart. Når flagget er av, er ordinære ftbid-operasjoner åpne uten token og Swagger viser ingen autentiseringskrav. Endringer av bærekraftsrapporter krever aktivert full tokenvalidering.
 
 I **Local og Development** kreves kun en ikke-tom `Authorization: Bearer <token>`-header. Tokenets JWT-format, signatur, utsteder, levetid, konsument og scopes valideres ikke. Metadata og signeringsnøkler hentes ikke. Ingen claims fra det uvaliderte tokenet brukes som identitet eller organisasjonsnummer; lokale opprettinger deler derfor rategrensen. Helseendepunktene er fortsatt offentlige.
 

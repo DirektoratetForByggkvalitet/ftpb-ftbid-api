@@ -292,6 +292,61 @@ public sealed class FtbidApiTests(PostgresApiFixture fixture)
         Assert.Equal(["nyttanlegg"], skjema.Tiltakstyper);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    public async Task SamtidigFlyttingIMotsattRekkefolgeBevarerEnEierOgRiktigeMetadata(int antall)
+    {
+        using var client = fixture.CreateClient();
+        var ids = Enumerable.Range(0, antall).Select(_ => "urn:dibk:test:" + Guid.NewGuid().ToString("N")).ToArray();
+        async Task<string> Opprett()
+        {
+            using var response = await client.PostAsJsonAsync("/api/ftbid", NyttProsjekt());
+            return (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<string>())!;
+        }
+        async Task Knytt(string eier, IEnumerable<string> referanser)
+        {
+            var liste = referanser.Select(id => new { ReferanseId = id, Typebeskrivelse = eier });
+            using var response = await client.PostAsJsonAsync($"/api/ftbid/{eier}/tilknytninger", new { Tilknytninger = liste });
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        }
+
+        var original = await Opprett();
+        var a = await Opprett();
+        var b = await Opprett();
+        await Knytt(original, ids);
+        await Task.WhenAll(Knytt(a, ids), Knytt(b, ids.Reverse()));
+
+        var funnet = new List<string>();
+        foreach (var eier in new[] { original, a, b })
+        {
+            var prosjekt = Assert.Single((await client.GetFromJsonAsync<List<FtbidResult>>("/api/ftbid/" + eier))!);
+            if (eier == original) Assert.Empty(prosjekt.Tilknytninger);
+            if (prosjekt.Tilknytninger.Count > 0) Assert.Equal(antall, prosjekt.Tilknytninger.Count);
+            foreach (var rad in prosjekt.Tilknytninger)
+            {
+                Assert.Equal(eier, rad.Typebeskrivelse);
+                funnet.Add(rad.ReferanseId);
+            }
+        }
+        Assert.Equal(ids.Order(), funnet.Order());
+    }
+
+    [Fact]
+    public async Task GjentattReferanseBrukerSisteMetadata()
+    {
+        using var client = fixture.CreateClient();
+        var ftbid = await (await client.PostAsJsonAsync("/api/ftbid", NyttProsjekt())).Content.ReadFromJsonAsync<string>();
+        var id = "urn:dibk:test:" + Guid.NewGuid().ToString("N");
+        var liste = new[] { new Tilknytning(id, "A", ["tilbygg"]), new Tilknytning(id, "B", ["rivinganlegg"]) };
+        using var response = await client.PostAsJsonAsync($"/api/ftbid/{ftbid}/tilknytninger", new { Tilknytninger = liste });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var prosjekt = Assert.Single((await client.GetFromJsonAsync<List<FtbidResult>>("/api/ftbid/" + ftbid))!);
+        var rad = Assert.Single(prosjekt.Tilknytninger);
+        Assert.Equal("B", rad.Typebeskrivelse);
+        Assert.Equal(["rivinganlegg"], rad.Tiltakstyper);
+    }
+
     [Fact]
     public async Task TilknytningBrukerFtbidFraRuten()
     {
@@ -306,6 +361,64 @@ public sealed class FtbidApiTests(PostgresApiFixture fixture)
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var prosjekt = Assert.Single((await client.GetFromJsonAsync<List<FtbidResult>>("/api/ftbid/" + ftbid))!);
         Assert.Equal(referanse, Assert.Single(prosjekt.Tilknytninger).ReferanseId);
+    }
+
+    [Fact]
+    public async Task RapportKanKnyttesTilFlereFtbiderOgFjernesFraBareEn()
+    {
+        using var register = fixture.CreateClient("dibk:bygg/ftbid.les dibk:bygg/ftbid.endre dibk:bygg/ftbid.rapport.endre");
+        var forste = (await (await register.PostAsJsonAsync("/api/ftbid", NyttProsjekt())).Content.ReadFromJsonAsync<string>())!;
+        var andre = (await (await register.PostAsJsonAsync("/api/ftbid", NyttProsjekt())).Content.ReadFromJsonAsync<string>())!;
+        var referanse = "urn:dibk:bygg:baerekraft:ombruk:" + Guid.NewGuid().ToString("N");
+        var rapport = new { Tilknytninger = new[] { new { ReferanseId = referanse, Typebeskrivelse = "Ombrukskartlegging" } } };
+        foreach (var ftbid in new[] { forste, forste[^8..], andre })
+            Assert.Equal(HttpStatusCode.NoContent, (await register.PostAsJsonAsync($"/api/ftbid/{ftbid}/tilknytninger", rapport)).StatusCode);
+
+        var gammel = Assert.Single((await register.GetFromJsonAsync<List<FtbidResult>>($"/api/ftbid/{forste}"))!);
+        Assert.Equal(referanse, Assert.Single(gammel.Tilknytninger).ReferanseId);
+
+        var url = $"/api/ftbid/{forste[^8..]}/tilknytninger?referanseId={Uri.EscapeDataString(referanse)}";
+        Assert.Equal(HttpStatusCode.NoContent, (await register.DeleteAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await register.DeleteAsync(url)).StatusCode);
+        gammel = Assert.Single((await register.GetFromJsonAsync<List<FtbidResult>>($"/api/ftbid/{forste}"))!);
+        Assert.Empty(gammel.Tilknytninger);
+        using var json = JsonDocument.Parse(await register.GetStringAsync($"/api/ftbid?ftid={andre}"));
+        var tilknytning = json.RootElement[0].GetProperty("Tilknytninger").EnumerateArray().Single();
+        Assert.Equal(referanse, tilknytning.GetProperty("ReferanseId").GetString());
+        Assert.Equal("ombruk", tilknytning.GetProperty("Rapporttype").GetString());
+        Assert.Equal("Ombrukskartlegging", tilknytning.GetProperty("Typebeskrivelse").GetString());
+    }
+
+    [Fact]
+    public async Task VanligEndrescopeKanIkkeEndreRapportEllerSkriveDelerAvListen()
+    {
+        using var register = fixture.CreateClient("dibk:bygg/ftbid.les dibk:bygg/ftbid.endre dibk:bygg/ftbid.rapport.endre");
+        using var soknadssystem = fixture.CreateClient(orgnummer: "987654321");
+        var forste = (await (await register.PostAsJsonAsync("/api/ftbid", NyttProsjekt())).Content.ReadFromJsonAsync<string>())!;
+        var andre = (await (await register.PostAsJsonAsync("/api/ftbid", NyttProsjekt())).Content.ReadFromJsonAsync<string>())!;
+        var referanse = "urn:dibk:bygg:baerekraft:klimagass:" + Guid.NewGuid().ToString("N");
+        Assert.Equal(HttpStatusCode.NoContent, (await register.PostAsJsonAsync($"/api/ftbid/{forste}/tilknytninger",
+            new { Tilknytninger = new[] { new { ReferanseId = referanse, Typebeskrivelse = "Opprinnelig" } } })).StatusCode);
+
+        foreach (var rapportreferanse in new[] { referanse, $" {referanse.ToUpperInvariant()} " })
+        {
+            var svar = await soknadssystem.PostAsJsonAsync($"/api/ftbid/{andre}/tilknytninger", new
+            {
+                Tilknytninger = new[]
+                {
+                    new { ReferanseId = "urn:dibk:test:" + Guid.NewGuid().ToString("N"), Typebeskrivelse = "Søknad" },
+                    new { ReferanseId = rapportreferanse, Typebeskrivelse = "Endret" }
+                }
+            });
+            Assert.Equal(HttpStatusCode.Forbidden, svar.StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await soknadssystem.DeleteAsync($"/api/ftbid/{forste}/tilknytninger?referanseId={Uri.EscapeDataString(referanse)}")).StatusCode);
+
+        var gammel = Assert.Single((await register.GetFromJsonAsync<List<FtbidResult>>($"/api/ftbid/{forste}"))!);
+        Assert.Equal("Opprinnelig", Assert.Single(gammel.Tilknytninger).Typebeskrivelse);
+        var ny = Assert.Single((await register.GetFromJsonAsync<List<FtbidResult>>($"/api/ftbid/{andre}"))!);
+        Assert.Empty(ny.Tilknytninger);
     }
 
     [Theory]

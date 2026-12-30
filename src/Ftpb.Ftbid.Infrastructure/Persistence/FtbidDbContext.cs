@@ -8,6 +8,8 @@ namespace Ftpb.Ftbid.Infrastructure.Persistence;
 /// <summary>PostgreSQL-kontekst for ftbid, identifikasjonsmetadata og referansedata.</summary>
 public sealed class FtbidDbContext(DbContextOptions<FtbidDbContext> options) : DbContext(options)
 {
+    internal const string EnkeltTilknytningsfilter = "arkivreferanse NOT LIKE '" + Rapportreferanse.Prefiks + "%'";
+
     public DbSet<FtbidEntity> Ftbider => Set<FtbidEntity>();
     public DbSet<Identifikasjonsmetadata> Identifikasjonsmetadata => Set<Identifikasjonsmetadata>();
     public DbSet<Skjemametadata> Skjemametadata => Set<Skjemametadata>();
@@ -64,10 +66,11 @@ public sealed class FtbidDbContext(DbContextOptions<FtbidDbContext> options) : D
         adresse.Property(a => a.Bokstav).HasMaxLength(20);
         var identifikasjon = modell.Entity<Identifikasjonsmetadata>();
         identifikasjon.ToTable("identifikasjonsmetadata");
-        identifikasjon.HasKey(m => m.Arkivreferanse);
+        identifikasjon.HasKey(m => new { m.Arkivreferanse, m.Ftbid });
+        identifikasjon.HasIndex(m => m.Arkivreferanse).IsUnique().HasFilter(EnkeltTilknytningsfilter);
         identifikasjon.Property(m => m.Arkivreferanse).HasMaxLength(80);
         identifikasjon.Property(m => m.Ftbid).HasMaxLength(18);
-        identifikasjon.HasOne(m => m.Skjemametadata).WithOne().HasForeignKey<Identifikasjonsmetadata>(m => m.Arkivreferanse)
+        identifikasjon.HasOne(m => m.Skjemametadata).WithMany().HasForeignKey(m => m.Arkivreferanse)
             .OnDelete(DeleteBehavior.Restrict);
         var skjema = modell.Entity<Skjemametadata>();
         skjema.ToTable("skjemametadata");

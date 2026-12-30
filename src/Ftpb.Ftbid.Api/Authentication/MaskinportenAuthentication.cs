@@ -13,6 +13,7 @@ public static class MaskinportenAuthentication
     public const string Scheme = "Maskinporten";
     public const string Les = "FtbidLes";
     public const string Endre = "FtbidEndre";
+    public const string EndreRapport = "FtbidEndreRapport";
 
     /// <summary>Registrerer tokenvalidering og scopekrav når aktivert, i Local og Development kun tokenets tilstedeværelse, ellers åpne tilgangsregler.</summary>
     public static IServiceCollection AddMaskinporten(this IServiceCollection services, MaskinportenOptions settings, IHostEnvironment environment)
@@ -22,7 +23,8 @@ public static class MaskinportenAuthentication
             services.AddAuthentication();
             services.AddAuthorizationBuilder()
                 .AddPolicy(Les, regel => regel.RequireAssertion(_ => true))
-                .AddPolicy(Endre, regel => regel.RequireAssertion(_ => true));
+                .AddPolicy(Endre, regel => regel.RequireAssertion(_ => true))
+                .AddPolicy(EndreRapport, regel => regel.RequireAssertion(_ => false));
             return services;
         }
         if (environment.IsEnvironment("Local") || environment.IsDevelopment())
@@ -31,12 +33,15 @@ public static class MaskinportenAuthentication
                 .AddScheme<AuthenticationSchemeOptions, LocalMaskinportenAuthenticationHandler>(Scheme, _ => { });
             services.AddAuthorizationBuilder()
                 .AddPolicy(Les, regel => regel.AddAuthenticationSchemes(Scheme).RequireAuthenticatedUser())
-                .AddPolicy(Endre, regel => regel.AddAuthenticationSchemes(Scheme).RequireAuthenticatedUser());
+                .AddPolicy(Endre, regel => regel.AddAuthenticationSchemes(Scheme).RequireAuthenticatedUser())
+                .AddPolicy(EndreRapport, regel => regel.RequireAssertion(_ => false));
             return services;
         }
         if (!Uri.TryCreate(settings.Issuer, UriKind.Absolute, out var utsteder) || utsteder.Scheme != "https" ||
             !settings.Issuer.EndsWith('/') || string.IsNullOrWhiteSpace(settings.ReadScope) ||
-            string.IsNullOrWhiteSpace(settings.WriteScope))
+            string.IsNullOrWhiteSpace(settings.WriteScope) || string.IsNullOrWhiteSpace(settings.ReportWriteScope) ||
+            settings.ReportWriteScope.Any(char.IsWhiteSpace) ||
+            settings.ReportWriteScope == settings.ReadScope || settings.ReportWriteScope == settings.WriteScope)
             throw new InvalidMaskinportenConfigurationException();
         services.AddAuthentication(Scheme).AddJwtBearer(Scheme, options =>
         {
@@ -66,7 +71,9 @@ public static class MaskinportenAuthentication
             .AddPolicy(Les, regel => regel.AddAuthenticationSchemes(Scheme).RequireAuthenticatedUser()
                 .RequireAssertion(k => HasScope(k.User, settings.ReadScope)))
             .AddPolicy(Endre, regel => regel.AddAuthenticationSchemes(Scheme).RequireAuthenticatedUser()
-                .RequireAssertion(k => HasScope(k.User, settings.WriteScope)));
+                .RequireAssertion(k => HasScope(k.User, settings.WriteScope)))
+            .AddPolicy(EndreRapport, regel => regel.RequireAuthenticatedUser()
+                .RequireAssertion(k => HasScope(k.User, settings.ReportWriteScope)));
         return services;
     }
 
